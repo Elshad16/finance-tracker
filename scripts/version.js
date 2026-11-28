@@ -45,7 +45,10 @@ fs.writeFileSync(appPath, `${JSON.stringify(appJson, null, 2)}\n`);
 
 // Переносим Unreleased в новую версию, оставляя свежий пустой раздел.
 if (fs.existsSync(changelogPath)) {
-  const today = new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`;
   const text = fs.readFileSync(changelogPath, 'utf8');
   const updated = text.replace(
     '## [Unreleased]',
