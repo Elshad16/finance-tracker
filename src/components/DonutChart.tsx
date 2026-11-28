@@ -33,7 +33,7 @@ export function DonutChart({
   const arcs = visible.map((s, i) => {
     const share = total > 0 ? s.value / total : 0;
     const dash = share * circumference;
-    const gap = visible.length > 1 ? Math.min(3, dash * 0.25) : 0;
+    const gap = visible.length > 1 ? Math.min(8, dash * 0.3) : 0;
     const arc = (
       <Circle
         key={`${s.color}-${i}`}
@@ -44,7 +44,7 @@ export function DonutChart({
         strokeWidth={strokeWidth}
         strokeDasharray={`${Math.max(dash - gap, 0.5)} ${circumference}`}
         strokeDashoffset={-offset}
-        strokeLinecap="butt"
+        strokeLinecap={visible.length > 1 ? 'round' : 'butt'}
         fill="none"
       />
     );

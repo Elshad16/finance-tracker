@@ -114,26 +114,23 @@ export function TransactionsScreen({
         ) : null}
       </View>
 
-      <View style={styles.filters}>
-        <Chip label="Все" active={filter === 'all'} onPress={() => setFilter('all')} />
-        <Chip
-          label="Доходы"
-          active={filter === 'income'}
-          color={colors.income}
-          onPress={() => setFilter('income')}
-        />
-        <Chip
-          label="Расходы"
-          active={filter === 'expense'}
-          color={colors.expense}
-          onPress={() => setFilter('expense')}
-        />
-        <Chip
-          label="Весь период"
-          active={allTime}
-          onPress={() => setAllTime((v) => !v)}
-        />
-        <View style={{ flex: 1 }} />
+      <View style={styles.filtersRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+          <Chip label="Все" active={filter === 'all'} onPress={() => setFilter('all')} />
+          <Chip
+            label="Доходы"
+            active={filter === 'income'}
+            color={colors.income}
+            onPress={() => setFilter('income')}
+          />
+          <Chip
+            label="Расходы"
+            active={filter === 'expense'}
+            color={colors.expense}
+            onPress={() => setFilter('expense')}
+          />
+          <Chip label="Весь период" active={allTime} onPress={() => setAllTime((v) => !v)} />
+        </ScrollView>
         <Text style={styles.count}>{filtered.length}</Text>
       </View>
 
@@ -270,14 +267,19 @@ const styles = themedStyles((colors) => ({
   searchIcon: { fontSize: 14 },
   searchInput: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 0 },
   clear: { color: colors.textMuted, fontSize: 15, paddingHorizontal: 4 },
+  filtersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    paddingRight: spacing.lg,
+  },
   filters: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
   },
-  count: { color: colors.textMuted, fontSize: 12 },
+  count: { color: colors.textMuted, fontSize: 12, minWidth: 26, textAlign: 'right' },
   catScroll: {
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,

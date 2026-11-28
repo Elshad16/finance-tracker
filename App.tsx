@@ -103,7 +103,7 @@ function Shell() {
                   <Icon
                     name={item.icon}
                     size={21}
-                    color={active ? colors.bg : colors.textMuted}
+                    color={active ? colors.text : colors.textMuted}
                   />
                 </View>
                 <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
@@ -192,15 +192,17 @@ const styles = themedStyles((colors) => ({
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 2 },
   tabIconWrap: {
-    width: 46,
-    height: 34,
-    borderRadius: radius.pill,
+    width: 62,
+    height: 32,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabIconWrapActive: { backgroundColor: colors.primary },
+  tabIconWrapActive: {
+    backgroundColor: colors.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(17,17,20,0.07)',
+  },
   tabLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '600' },
-  tabLabelActive: { color: colors.text },
+  tabLabelActive: { color: colors.text, fontWeight: '700' },
   overlay: {
     position: 'absolute',
     top: 0,

@@ -1,7 +1,8 @@
 import { themedStyles } from '../theme';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { Icon, type IconName } from '../components/Icon';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
@@ -37,9 +38,18 @@ export function HomeScreen({
   onOpenAll: () => void;
   onOpenBudgets: () => void;
 }) {
-  const { data } = useApp();
+  const { data, updateSettings } = useApp();
   const base = baseCurrencyOf(data.settings);
   const { width } = useWindowDimensions();
+  const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
+
+  const displayCode = data.settings.displayCurrency ?? base.code;
+  const display =
+    data.settings.currencies.find((c) => c.code === displayCode) ?? base;
+  const displayRate = display.rate > 0 ? display.rate : 1;
+  const toDisplay = (value: number) =>
+    display.code === base.code ? value : value / displayRate;
+  const inDisplay = (value: number) => formatMoney(toDisplay(value), display);
 
   const monthTxs = useMemo(
     () => filterByMonth(data.transactions, monthKey),
@@ -71,11 +81,12 @@ export function HomeScreen({
       : 0;
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.root}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
       <View style={[styles.content, { maxWidth: CONTENT_MAX_WIDTH }]}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
@@ -102,9 +113,13 @@ export function HomeScreen({
         <View style={styles.wallet}>
           <View style={styles.walletTop}>
             <Text style={styles.walletLabel}>Общий баланс</Text>
-            <View style={styles.walletBadge}>
-              <Text style={styles.walletBadgeText}>{base.code}</Text>
-            </View>
+            <Pressable
+              onPress={() => setCurrencyPickerOpen(true)}
+              style={({ pressed }) => [styles.walletBadge, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={styles.walletBadgeText}>{display.code}</Text>
+              <Icon name="chevronRight" size={12} color={colors.cardText} />
+            </Pressable>
           </View>
 
           <Text
@@ -112,21 +127,21 @@ export function HomeScreen({
             numberOfLines={1}
             adjustsFontSizeToFit
           >
-            {formatMoney(allTotals.balance, base)}
+            {inDisplay(allTotals.balance)}
           </Text>
 
           <View style={styles.walletStats}>
             <View style={styles.walletStat}>
               <Text style={styles.walletStatLabel}>Доходы</Text>
               <Text style={[styles.walletStatValue, { color: '#7EE2B8' }]}>
-                +{formatMoney(monthTotals.income, base)}
+                +{inDisplay(monthTotals.income)}
               </Text>
             </View>
             <View style={styles.walletDivider} />
             <View style={styles.walletStat}>
               <Text style={styles.walletStatLabel}>Расходы</Text>
               <Text style={[styles.walletStatValue, { color: '#FFA3A3' }]}>
-                −{formatMoney(monthTotals.expense, base)}
+                −{inDisplay(monthTotals.expense)}
               </Text>
             </View>
           </View>
@@ -147,6 +162,11 @@ export function HomeScreen({
               ? `Потрачено ${formatNumber(spentRatio * 100, 0)}% дохода месяца`
               : 'Добавьте доход, чтобы видеть прогресс'}
           </Text>
+          {display.code !== base.code ? (
+            <Text style={styles.walletHint}>
+              1 {display.code} = {formatNumber(displayRate, displayRate < 100 ? 2 : 0)} {base.code}
+            </Text>
+          ) : null}
         </View>
 
         <View style={styles.actions}>
@@ -256,7 +276,17 @@ export function HomeScreen({
 
         <View style={{ height: spacing.xxl }} />
       </View>
-    </ScrollView>
+      </ScrollView>
+
+      <CurrencyPickerModal
+        visible={currencyPickerOpen}
+        currencies={data.settings.currencies}
+        baseCode={base.code}
+        selected={display.code}
+        onClose={() => setCurrencyPickerOpen(false)}
+        onSelect={(code) => updateSettings({ displayCurrency: code })}
+      />
+    </View>
   );
 }
 

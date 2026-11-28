@@ -24,6 +24,8 @@ export interface ReminderSettings {
 
 export interface Settings {
   baseCurrency: string;
+  /** Валюта, в которой показывается карта баланса на главной. По умолчанию — базовая. */
+  displayCurrency?: string;
   currencies: CurrencyDef[];
   reminder: ReminderSettings;
   /** ISO-время последнего успешного обновления курсов из интернета. */
