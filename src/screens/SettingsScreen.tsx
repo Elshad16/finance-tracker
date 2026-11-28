@@ -78,19 +78,33 @@ export function SettingsScreen({
   const { reminder } = data.settings;
 
   const toggleReminder = async (enabled: boolean) => {
-    if (enabled) {
-      const ok = await scheduleDailyReminder(reminder.hour, reminder.minute);
-      if (!ok) {
+    if (!enabled) {
+      await cancelReminders();
+      updateSettings({ reminder: { ...reminder, enabled: false } });
+      return;
+    }
+    try {
+      const result = await scheduleDailyReminder(reminder.hour, reminder.minute);
+      if (result.ok) {
+        updateSettings({ reminder: { ...reminder, enabled: true } });
+        return;
+      }
+      if (result.reason === 'permission') {
         Alert.alert(
           'Нет разрешения',
           'Разрешите уведомления для приложения в настройках Android, чтобы получать напоминания.',
         );
         return;
       }
+      // Expo Go на Android не умеет системные уведомления — включаем
+      // напоминание внутри приложения, чтобы функция не выглядела сломанной.
       updateSettings({ reminder: { ...reminder, enabled: true } });
-    } else {
-      await cancelReminders();
-      updateSettings({ reminder: { ...reminder, enabled: false } });
+      Alert.alert(
+        'Системные уведомления недоступны',
+        'Expo Go на Android не поддерживает каналы уведомлений. Напоминание включено: при открытии приложения покажем подсказку, если за день ещё нет расходов.\n\nВ установленной сборке приложения будут настоящие уведомления.',
+      );
+    } catch (err) {
+      Alert.alert('Не удалось включить напоминание', String(err));
     }
   };
 

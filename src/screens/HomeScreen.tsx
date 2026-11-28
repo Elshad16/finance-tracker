@@ -6,7 +6,7 @@ import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
 import { EmptyState, SectionTitle } from '../components/ui';
 import { budgetProgress } from '../lib/budgets';
-import { currentMonthKey, monthTitle } from '../lib/date';
+import { currentMonthKey, monthTitle, todayISO } from '../lib/date';
 import { formatMoney, formatNumber } from '../lib/money';
 import {
   baseCurrencyOf,
@@ -53,6 +53,13 @@ export function HomeScreen({
       budgetProgress(data.transactions, data.budgets, monthKey, data.categories).slice(0, 3),
     [data.transactions, data.budgets, data.categories, monthKey],
   );
+
+  const todayExpenses = useMemo(
+    () =>
+      data.transactions.filter((t) => t.type === 'expense' && t.date === todayISO()),
+    [data.transactions],
+  );
+  const showReminder = data.settings.reminder.enabled && todayExpenses.length === 0;
 
   const isCurrent = monthKey === currentMonthKey();
 
@@ -147,6 +154,20 @@ export function HomeScreen({
           <Text style={[styles.actionText, { color: colors.expense }]}>Расход</Text>
         </Pressable>
       </View>
+
+      {showReminder ? (
+        <Pressable
+          onPress={() => onAdd('expense')}
+          style={({ pressed }) => [styles.reminder, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.reminderIcon}>🔔</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.reminderTitle}>Не забудьте записать траты</Text>
+            <Text style={styles.reminderText}>За сегодня расходов пока нет</Text>
+          </View>
+          <Text style={styles.reminderAction}>Добавить</Text>
+        </Pressable>
+      ) : null}
 
       {budgets.length > 0 ? (
         <>
@@ -301,6 +322,21 @@ const styles = themedStyles((colors) => ({
   },
   actionIcon: { fontSize: 20, fontWeight: '700', marginTop: -1 },
   actionText: { fontSize: 15, fontWeight: '700' },
+  reminder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: `${colors.primary}55`,
+  },
+  reminderIcon: { fontSize: 18 },
+  reminderTitle: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  reminderText: { color: colors.textDim, fontSize: 11, marginTop: 2 },
+  reminderAction: { color: colors.primaryHi, fontSize: 12, fontWeight: '700' },
   budgetCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
