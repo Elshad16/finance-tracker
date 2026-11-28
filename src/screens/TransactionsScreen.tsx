@@ -1,0 +1,322 @@
+import { themedStyles } from '../theme';
+import React, { useMemo, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { MonthSwitcher } from '../components/MonthSwitcher';
+import { TxRow } from '../components/TxRow';
+import { Chip, EmptyState } from '../components/ui';
+import { formatDayHeader } from '../lib/date';
+import { formatMoney } from '../lib/money';
+import {
+  baseCurrencyOf,
+  categoryOf,
+  filterByMonth,
+  groupByDay,
+  totalsOf,
+} from '../lib/selectors';
+import { useApp } from '../store/AppContext';
+import type { Transaction } from '../types';
+import { colors, radius, spacing } from '../theme';
+
+type Filter = 'all' | 'income' | 'expense';
+
+export function TransactionsScreen({
+  monthKey,
+  onChangeMonth,
+  onOpenTx,
+}: {
+  monthKey: string;
+  onChangeMonth: (key: string) => void;
+  onOpenTx: (tx: Transaction) => void;
+}) {
+  const { data } = useApp();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [allTime, setAllTime] = useState(false);
+  const base = baseCurrencyOf(data.settings);
+
+  const monthTxs = useMemo(
+    () => filterByMonth(data.transactions, monthKey),
+    [data.transactions, monthKey],
+  );
+
+  const baseList = allTime ? data.transactions : monthTxs;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return baseList.filter((tx) => {
+      if (filter !== 'all' && tx.type !== filter) return false;
+      if (categoryId && tx.categoryId !== categoryId) return false;
+      if (!q) return true;
+      const categoryName = categoryOf(data.categories, tx.categoryId)?.name ?? '';
+      return (
+        tx.note.toLowerCase().includes(q) ||
+        categoryName.toLowerCase().includes(q) ||
+        tx.date.includes(q)
+      );
+    });
+  }, [baseList, filter, categoryId, query, data.categories]);
+
+  const groups = useMemo(() => groupByDay(filtered), [filtered]);
+  const totals = useMemo(() => totalsOf(filtered), [filtered]);
+
+  const availableCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const tx of baseList) {
+      counts.set(tx.categoryId, (counts.get(tx.categoryId) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([id, count]) => ({ category: categoryOf(data.categories, id), count }))
+      .filter((item) => !!item.category)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 12);
+  }, [baseList, data.categories]);
+
+  const hasActiveFilters =
+    query.trim().length > 0 || categoryId !== null || filter !== 'all' || allTime;
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Операции</Text>
+        <MonthSwitcher monthKey={monthKey} onChange={onChangeMonth} />
+      </View>
+
+      <View style={styles.searchRow}>
+        <Text style={styles.searchIcon}>🔍</Text>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Поиск по заметке, категории, дате"
+          placeholderTextColor={colors.textMuted}
+          style={styles.searchInput}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {query.length > 0 ? (
+          <Pressable onPress={() => setQuery('')} hitSlop={8}>
+            <Text style={styles.clear}>✕</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View style={styles.filters}>
+        <Chip label="Все" active={filter === 'all'} onPress={() => setFilter('all')} />
+        <Chip
+          label="Доходы"
+          active={filter === 'income'}
+          color={colors.income}
+          onPress={() => setFilter('income')}
+        />
+        <Chip
+          label="Расходы"
+          active={filter === 'expense'}
+          color={colors.expense}
+          onPress={() => setFilter('expense')}
+        />
+        <Chip
+          label="Весь период"
+          active={allTime}
+          onPress={() => setAllTime((v) => !v)}
+        />
+        <View style={{ flex: 1 }} />
+        <Text style={styles.count}>{filtered.length}</Text>
+      </View>
+
+      {availableCategories.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.catScroll}
+        >
+          <Chip
+            label="Все категории"
+            active={categoryId === null}
+            onPress={() => setCategoryId(null)}
+          />
+          {availableCategories.map(({ category }) =>
+            category ? (
+              <Chip
+                key={category.id}
+                label={`${category.icon} ${category.name}`}
+                active={categoryId === category.id}
+                color={category.color}
+                onPress={() =>
+                  setCategoryId(categoryId === category.id ? null : category.id)
+                }
+              />
+            ) : null,
+          )}
+        </ScrollView>
+      ) : null}
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>
+            {allTime ? 'Сводка за всё время' : 'Сводка за месяц'}
+          </Text>
+          <View style={styles.summaryRow}>
+            <View>
+              <Text style={styles.summaryLabel}>Доходы</Text>
+              <Text style={[styles.summaryValue, { color: colors.income }]}>
+                {formatMoney(totals.income, base)}
+              </Text>
+            </View>
+            <View>
+              <Text style={styles.summaryLabel}>Расходы</Text>
+              <Text style={[styles.summaryValue, { color: colors.expense }]}>
+                {formatMoney(totals.expense, base)}
+              </Text>
+            </View>
+            <View>
+              <Text style={styles.summaryLabel}>Итого</Text>
+              <Text
+                style={[
+                  styles.summaryValue,
+                  { color: totals.balance >= 0 ? colors.text : colors.expense },
+                ]}
+              >
+                {formatMoney(totals.balance, base)}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {groups.length === 0 ? (
+          <EmptyState
+            icon={hasActiveFilters ? '🔍' : '🧾'}
+            title={hasActiveFilters ? 'Ничего не найдено' : 'За этот месяц пусто'}
+            text={
+              hasActiveFilters
+                ? 'Попробуйте изменить запрос, категорию или включить «Весь период».'
+                : 'Добавьте операцию — она появится здесь.'
+            }
+          />
+        ) : (
+          groups.map((group) => (
+            <View key={group.date} style={styles.group}>
+              <View style={styles.groupHeader}>
+                <Text style={styles.groupDate}>{formatDayHeader(group.date)}</Text>
+                <Text style={styles.groupTotal}>
+                  {group.totals.balance >= 0 ? '+' : '−'}
+                  {formatMoney(Math.abs(group.totals.balance), base)}
+                </Text>
+              </View>
+              <View style={styles.groupBody}>
+                {group.items.map((tx, i) => (
+                  <View key={tx.id}>
+                    <TxRow
+                      tx={tx}
+                      categories={data.categories}
+                      settings={data.settings}
+                      onPress={() => onOpenTx(tx)}
+                    />
+                    {i < group.items.length - 1 ? (
+                      <View style={styles.rowDivider} />
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))
+        )}
+        <View style={{ height: spacing.huge }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = themedStyles((colors) => ({
+  root: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  title: { color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
+  searchIcon: { fontSize: 14 },
+  searchInput: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 0 },
+  clear: { color: colors.textMuted, fontSize: 15, paddingHorizontal: 4 },
+  filters: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  count: { color: colors.textMuted, fontSize: 12 },
+  catScroll: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  content: { paddingHorizontal: spacing.lg },
+  summaryCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  summaryTitle: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: spacing.md,
+  },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryLabel: { color: colors.textMuted, fontSize: 12 },
+  summaryValue: { fontSize: 15, fontWeight: '700', marginTop: 4 },
+  group: { marginBottom: spacing.lg },
+  groupHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 2,
+    paddingBottom: spacing.sm,
+  },
+  groupDate: { color: colors.textDim, fontSize: 13, fontWeight: '600' },
+  groupTotal: { color: colors.textMuted, fontSize: 12 },
+  groupBody: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    paddingHorizontal: spacing.lg,
+  },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.borderSoft,
+    marginLeft: 54,
+  },
+}));

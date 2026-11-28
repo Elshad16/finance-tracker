@@ -1,0 +1,184 @@
+import { themedStyles } from './src/theme';
+import { StatusBar } from 'expo-status-bar';
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AddTransactionSheet } from './src/screens/AddTransactionSheet';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { BudgetsScreen } from './src/screens/BudgetsScreen';
+import { RecurringScreen } from './src/screens/RecurringScreen';
+import { CategoriesScreen } from './src/screens/CategoriesScreen';
+import { CurrenciesScreen } from './src/screens/CurrenciesScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { StatsScreen } from './src/screens/StatsScreen';
+import { TransactionsScreen } from './src/screens/TransactionsScreen';
+import { currentMonthKey } from './src/lib/date';
+import { AppProvider, useApp } from './src/store/AppContext';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
+import type { TabKey, Transaction, TxType } from './src/types';
+import { colors, spacing } from './src/theme';
+
+const TABS: Array<{ key: TabKey; label: string; icon: string }> = [
+  { key: 'home', label: 'Главная', icon: '🏠' },
+  { key: 'transactions', label: 'Операции', icon: '🧾' },
+  { key: 'stats', label: 'Статистика', icon: '📊' },
+  { key: 'settings', label: 'Настройки', icon: '⚙️' },
+];
+
+function Shell() {
+  const { ready } = useApp();
+  const { palette } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<TabKey>('home');
+  const [monthKey, setMonthKey] = useState(currentMonthKey());
+  const [sheet, setSheet] = useState<{ type: TxType; initial: Transaction | null } | null>(
+    null,
+  );
+  const [overlay, setOverlay] = useState<
+    'categories' | 'currencies' | 'budgets' | 'recurring' | null
+  >(null);
+
+  if (!ready) {
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.logo}>₸</Text>
+        <ActivityIndicator color={colors.primaryHi} />
+      </View>
+    );
+  }
+
+  const openNew = (type: TxType) => setSheet({ type, initial: null });
+  const openTx = (tx: Transaction) => setSheet({ type: tx.type, initial: tx });
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar style={palette.isDark ? 'light' : 'dark'} />
+
+      <View style={{ flex: 1 }}>
+        {tab === 'home' ? (
+          <HomeScreen
+            monthKey={monthKey}
+            onChangeMonth={setMonthKey}
+            onAdd={openNew}
+            onOpenTx={openTx}
+            onOpenAll={() => setTab('transactions')}
+            onOpenBudgets={() => setOverlay('budgets')}
+          />
+        ) : null}
+        {tab === 'transactions' ? (
+          <TransactionsScreen
+            monthKey={monthKey}
+            onChangeMonth={setMonthKey}
+            onOpenTx={openTx}
+          />
+        ) : null}
+        {tab === 'stats' ? (
+          <StatsScreen monthKey={monthKey} onChangeMonth={setMonthKey} />
+        ) : null}
+        {tab === 'settings' ? (
+          <SettingsScreen
+            onOpenCategories={() => setOverlay('categories')}
+            onOpenCurrencies={() => setOverlay('currencies')}
+            onOpenBudgets={() => setOverlay('budgets')}
+            onOpenRecurring={() => setOverlay('recurring')}
+          />
+        ) : null}
+      </View>
+
+      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+        {TABS.map((item) => {
+          const active = tab === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              testID={`tab-${item.key}`}
+              onPress={() => setTab(item.key)}
+              style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}
+            >
+              <Text style={[styles.tabIcon, !active && styles.tabIconDim]}>{item.icon}</Text>
+              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <AddTransactionSheet
+        visible={!!sheet}
+        initial={sheet?.initial ?? null}
+        defaultType={sheet?.type ?? 'expense'}
+        onClose={() => setSheet(null)}
+      />
+
+      {overlay === 'categories' ? (
+        <View style={styles.overlay}>
+          <CategoriesScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+      {overlay === 'currencies' ? (
+        <View style={styles.overlay}>
+          <CurrenciesScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+      {overlay === 'budgets' ? (
+        <View style={styles.overlay}>
+          <BudgetsScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+      {overlay === 'recurring' ? (
+        <View style={styles.overlay}>
+          <RecurringScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ErrorBoundary>
+          <AppProvider>
+            <Shell />
+          </AppProvider>
+        </ErrorBoundary>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = themedStyles((colors) => ({
+  root: { flex: 1, backgroundColor: colors.bg },
+  loading: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.lg,
+  },
+  logo: { color: colors.primaryHi, fontSize: 44, fontWeight: '800' },
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: colors.bgElevated,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSoft,
+    paddingTop: 8,
+  },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 2 },
+  tabIcon: { fontSize: 19 },
+  tabIconDim: { opacity: 0.55 },
+  tabLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '600' },
+  tabLabelActive: { color: colors.primaryHi },
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.bg,
+  },
+}));
