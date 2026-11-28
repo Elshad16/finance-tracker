@@ -1,6 +1,6 @@
 {
   "name": "finance-tracker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -13,7 +13,10 @@
     "test:ui": "jest --runInBand",
     "test": "npm run test:logic && npm run test:ui",
     "verify": "npm run typecheck && npm test",
-    "version:bump": "node scripts/version.js"
+    "version:bump": "node scripts/version.js",
+    "save": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/save.ps1",
+    "save:minor": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/save.ps1 -Kind minor",
+    "save:major": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/save.ps1 -Kind major"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
