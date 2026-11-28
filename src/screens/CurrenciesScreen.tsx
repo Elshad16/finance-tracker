@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Divider } from '../components/ui';
 import { CURRENCY_CATALOG } from '../lib/defaults';
 import { formatNumber, parseAmountInput } from '../lib/money';
+import { fetchRates, formatRatesUpdatedAt, mergeRates } from '../lib/rates';
 import { currencyByCode } from '../lib/selectors';
 import { useApp } from '../store/AppContext';
 import { colors, radius, spacing } from '../theme';
@@ -103,19 +104,12 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
   const refreshOnline = async () => {
     try {
       setRefreshing(true);
-      const res = await fetch(`https://open.er-api.com/v6/latest/${base.code}`);
-      const json = (await res.json()) as {
-        result?: string;
-        rates?: Record<string, number>;
-      };
-      if (!json.rates) throw new Error('Нет данных о курсах');
-      const currencies = data.settings.currencies.map((c) => {
-        if (c.code === base.code) return { ...c, rate: 1 };
-        const perBase = json.rates?.[c.code];
-        if (!perBase || perBase <= 0) return c;
-        return { ...c, rate: 1 / perBase };
+      const snapshot = await fetchRates(base.code);
+      const currencies = mergeRates(data.settings.currencies, snapshot);
+      replaceData({
+        ...data,
+        settings: { ...data.settings, currencies, ratesUpdatedAt: snapshot.updatedAt },
       });
-      replaceData({ ...data, settings: { ...data.settings, currencies } });
       Alert.alert('Готово', `Курсы обновлены по базе ${base.code}.`);
     } catch (err) {
       Alert.alert(
@@ -151,6 +145,9 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
           <Text style={styles.baseHint}>
             Все суммы в приложении показываются в этой валюте. Нажмите на валюту ниже,
             чтобы сделать её базовой — курсы и операции пересчитаются автоматически.
+          </Text>
+          <Text style={styles.ratesUpdated}>
+            Курсы обновлены: {formatRatesUpdatedAt(data.settings.ratesUpdatedAt)}
           </Text>
           <Button
             title={refreshing ? 'Обновляем…' : 'Обновить курсы онлайн'}
@@ -325,7 +322,12 @@ const styles = themedStyles((colors) => ({
   back: { color: colors.textDim, fontSize: 15 },
   add: { color: colors.primaryHi, fontSize: 15, fontWeight: '600', textAlign: 'right' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  content: { paddingHorizontal: spacing.lg },
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   baseCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -337,6 +339,12 @@ const styles = themedStyles((colors) => ({
   baseLabel: { color: colors.textMuted, fontSize: 12 },
   baseValue: { color: colors.text, fontSize: 24, fontWeight: '800', marginTop: 4 },
   baseHint: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: spacing.sm },
+  ratesUpdated: {
+    color: colors.textDim,
+    fontSize: 11,
+    marginTop: spacing.sm,
+    fontWeight: '600',
+  },
   section: {
     color: colors.textDim,
     fontSize: 13,

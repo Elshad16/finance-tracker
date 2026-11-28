@@ -45,3 +45,8 @@ dist-check/
 # generated native folders
 /ios
 /android
+
+# временные файлы проверок
+jest-out.txt
+verify-out.txt
+.bundlecheck.js

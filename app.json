@@ -2,7 +2,7 @@
   "expo": {
     "name": "Финансы",
     "slug": "finance-tracker",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "finance",
@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.eperi.finance",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#0B1120",
         "foregroundImage": "./assets/android-icon-foreground.png",

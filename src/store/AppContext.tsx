@@ -12,6 +12,7 @@ import React, {
 import { openRepository, type TxRepository } from '../db';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
+import { isRatesStale, mergeRates, fetchRates } from '../lib/rates';
 import { applyRecurring } from '../lib/recurring';
 import type {
   AppData,
@@ -207,6 +208,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       alive = false;
     };
   }, []);
+
+  // Курсы подтягиваем из интернета один раз при запуске, если они устарели.
+  const ratesChecked = useRef(false);
+  useEffect(() => {
+    if (!ready || ratesChecked.current) return;
+    ratesChecked.current = true;
+    const settings = dataRef.current.settings;
+    if (!isRatesStale(settings.ratesUpdatedAt)) return;
+
+    let alive = true;
+    (async () => {
+      try {
+        const snapshot = await fetchRates(settings.baseCurrency);
+        if (!alive) return;
+        const current = dataRef.current.settings;
+        if (current.baseCurrency !== snapshot.base) return;
+        setData((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            currencies: mergeRates(prev.settings.currencies, snapshot),
+            ratesUpdatedAt: snapshot.updatedAt,
+          },
+        }));
+      } catch (err) {
+        console.warn('Не удалось обновить курсы автоматически:', err);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [ready]);
 
   // Справочники и настройки — небольшие, их пишем в KV с задержкой.
   useEffect(() => {

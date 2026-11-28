@@ -203,7 +203,12 @@ const styles = themedStyles((colors) => ({
   headerBtn: { minWidth: 80 },
   back: { color: colors.textDim, fontSize: 15 },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  content: { paddingHorizontal: spacing.lg },
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   hint: {
     color: colors.textMuted,
     fontSize: 12,

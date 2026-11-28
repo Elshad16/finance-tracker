@@ -13,8 +13,9 @@ import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
 import { Chip, EmptyState } from '../components/ui';
 import { formatDayHeader } from '../lib/date';
-import { formatMoney } from '../lib/money';
+import { formatMoney, amountMatcher } from '../lib/money';
 import {
+  baseAmount,
   baseCurrencyOf,
   categoryOf,
   filterByMonth,
@@ -52,10 +53,15 @@ export function TransactionsScreen({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const byAmount = amountMatcher(query);
     return baseList.filter((tx) => {
       if (filter !== 'all' && tx.type !== filter) return false;
       if (categoryId && tx.categoryId !== categoryId) return false;
       if (!q) return true;
+
+      const inBase = baseAmount(tx);
+      if (byAmount) return byAmount(inBase);
+
       const categoryName = categoryOf(data.categories, tx.categoryId)?.name ?? '';
       return (
         tx.note.toLowerCase().includes(q) ||
@@ -95,7 +101,7 @@ export function TransactionsScreen({
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Поиск по заметке, категории, дате"
+          placeholder="Заметка, категория или сумма (100-500)"
           placeholderTextColor={colors.textMuted}
           style={styles.searchInput}
           autoCorrect={false}
@@ -277,7 +283,12 @@ const styles = themedStyles((colors) => ({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  content: { paddingHorizontal: spacing.lg },
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   summaryCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

@@ -6,6 +6,7 @@ const sel = require('./build/lib/selectors.js');
 const defaults = require('./build/lib/defaults.js');
 const budgetsLib = require('./build/lib/budgets.js');
 const recurringLib = require('./build/lib/recurring.js');
+const rates = require('./build/lib/rates.js');
 
 let passed = 0;
 function check(name, fn) {
@@ -229,6 +230,56 @@ check('срабатывает в коротком месяце (28 феврал�
   const res = recurringLib.applyRecurring([{ ...rule, dayOfMonth: 28 }], '2026-02-28');
   assert.strictEqual(res.created.length, 1);
   assert.strictEqual(res.created[0].date, '2026-02-28');
+});
+
+console.log('\n[поиск по сумме]');
+check('число ищет по началу суммы', () => {
+  const match = money.amountMatcher('120');
+  assert.ok(match(120));
+  assert.ok(match(120.5));
+  assert.ok(match(1200));
+  assert.ok(match(-120));
+  assert.ok(!match(20));
+});
+check('диапазон 100-500', () => {
+  const match = money.amountMatcher('100-500');
+  assert.ok(match(100));
+  assert.ok(match(250.5));
+  assert.ok(match(500));
+  assert.ok(!match(99));
+  assert.ok(!match(501));
+});
+check('запятая как разделитель', () => {
+  const match = money.amountMatcher('12,5');
+  assert.ok(match(12.5));
+  assert.ok(!match(12));
+});
+check('текстовый запрос не считается суммой', () => {
+  assert.strictEqual(money.amountMatcher('кофе'), null);
+  assert.strictEqual(money.amountMatcher(''), null);
+});
+
+console.log('\n[курсы валют]');
+check('mergeRates пересчитывает курс из ответа API', () => {
+  const currencies = [
+    { code: 'KZT', symbol: '₸', name: 'Тенге', rate: 1 },
+    { code: 'USD', symbol: '$', name: 'Доллар', rate: 1 },
+    { code: 'EUR', symbol: '€', name: 'Евро', rate: 1 },
+  ];
+  const merged = rates.mergeRates(currencies, {
+    base: 'KZT',
+    rates: { KZT: 1, USD: 0.00185 },
+    updatedAt: new Date().toISOString(),
+  });
+  assert.ok(Math.abs(merged[1].rate - 1 / 0.00185) < 1e-6);
+  // Валюты, которых нет в ответе, остаются как были.
+  assert.strictEqual(merged[2].rate, 1);
+  assert.strictEqual(merged[0].rate, 1);
+});
+check('isRatesStale', () => {
+  assert.strictEqual(rates.isRatesStale(undefined), true);
+  assert.strictEqual(rates.isRatesStale(new Date().toISOString()), false);
+  assert.strictEqual(rates.isRatesStale('2020-01-01T00:00:00.000Z'), true);
 });
 
 console.log('\nитого проверок пройдено: ' + passed);

@@ -1,6 +1,6 @@
 import { themedStyles } from '../theme';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { BarChart } from '../components/BarChart';
 import { DonutChart } from '../components/DonutChart';
@@ -31,6 +31,8 @@ export function StatsScreen({
   const { data } = useApp();
   const [type, setType] = useState<TxType>('expense');
   const base = baseCurrencyOf(data.settings);
+  const { width } = useWindowDimensions();
+  const donutSize = Math.min(Math.max(width - 140, 180), 240);
 
   const monthTxs = useMemo(
     () => filterByMonth(data.transactions, monthKey),
@@ -71,7 +73,7 @@ export function StatsScreen({
 
         <View style={styles.donutCard}>
           <DonutChart
-            size={210}
+            size={donutSize}
             strokeWidth={24}
             segments={slices.map((s) => ({
               value: s.total,
@@ -163,7 +165,12 @@ const styles = themedStyles((colors) => ({
     paddingBottom: spacing.md,
   },
   title: { color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-  content: { paddingHorizontal: spacing.lg },
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   donutCard: {
     alignItems: 'center',
     backgroundColor: colors.surface,

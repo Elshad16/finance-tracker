@@ -1,7 +1,8 @@
 import { themedStyles } from '../theme';
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { Icon, type IconName } from '../components/Icon';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
 import { EmptyState, SectionTitle } from '../components/ui';
@@ -18,6 +19,8 @@ import {
 import { useApp } from '../store/AppContext';
 import type { Transaction, TxType } from '../types';
 import { colors, radius, spacing } from '../theme';
+
+const CONTENT_MAX_WIDTH = 560;
 
 export function HomeScreen({
   monthKey,
@@ -36,6 +39,7 @@ export function HomeScreen({
 }) {
   const { data } = useApp();
   const base = baseCurrencyOf(data.settings);
+  const { width } = useWindowDimensions();
 
   const monthTxs = useMemo(
     () => filterByMonth(data.transactions, monthKey),
@@ -55,298 +59,371 @@ export function HomeScreen({
   );
 
   const todayExpenses = useMemo(
-    () =>
-      data.transactions.filter((t) => t.type === 'expense' && t.date === todayISO()),
+    () => data.transactions.filter((t) => t.type === 'expense' && t.date === todayISO()),
     [data.transactions],
   );
   const showReminder = data.settings.reminder.enabled && todayExpenses.length === 0;
 
   const isCurrent = monthKey === currentMonthKey();
+  const spentRatio =
+    monthTotals.income > 0
+      ? Math.min(monthTotals.expense / monthTotals.income, 1)
+      : 0;
 
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.topRow}>
-        <View>
-          <Text style={styles.hello}>Мои финансы</Text>
-          <Text style={styles.hint}>
-            {isCurrent ? 'Текущий месяц' : monthTitle(monthKey)}
+      <View style={[styles.content, { maxWidth: CONTENT_MAX_WIDTH }]}>
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.greeting}>
+              {isCurrent ? 'Текущий месяц' : monthTitle(monthKey)}
+            </Text>
+            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
+              Мои финансы
+            </Text>
+          </View>
+          <Pressable
+            onPress={onOpenBudgets}
+            hitSlop={8}
+            style={({ pressed }) => [styles.roundButton, pressed && { opacity: 0.6 }]}
+          >
+            <Icon name="bell" size={20} color={colors.text} />
+          </Pressable>
+        </View>
+
+        <View style={styles.monthRow}>
+          <MonthSwitcher monthKey={monthKey} onChange={onChangeMonth} />
+        </View>
+
+        <View style={styles.wallet}>
+          <View style={styles.walletTop}>
+            <Text style={styles.walletLabel}>Общий баланс</Text>
+            <View style={styles.walletBadge}>
+              <Text style={styles.walletBadgeText}>{base.code}</Text>
+            </View>
+          </View>
+
+          <Text
+            style={[styles.walletValue, allTotals.balance < 0 && styles.walletValueNegative]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {formatMoney(allTotals.balance, base)}
           </Text>
-        </View>
-        <MonthSwitcher monthKey={monthKey} onChange={onChangeMonth} />
-      </View>
 
-      <View style={styles.balanceCard}>
-        <Text style={styles.balanceLabel}>Общий баланс</Text>
-        <Text style={[styles.balanceValue, allTotals.balance < 0 && { color: colors.expense }]}>
-          {formatMoney(allTotals.balance, base)}
-        </Text>
-
-        <View style={styles.balanceSplit}>
-          <View style={styles.splitItem}>
-            <View style={[styles.dot, { backgroundColor: colors.income }]} />
-            <View>
-              <Text style={styles.splitLabel}>Доходы</Text>
-              <Text style={[styles.splitValue, { color: colors.income }]}>
-                {formatMoney(monthTotals.income, base)}
+          <View style={styles.walletStats}>
+            <View style={styles.walletStat}>
+              <Text style={styles.walletStatLabel}>Доходы</Text>
+              <Text style={[styles.walletStatValue, { color: '#7EE2B8' }]}>
+                +{formatMoney(monthTotals.income, base)}
+              </Text>
+            </View>
+            <View style={styles.walletDivider} />
+            <View style={styles.walletStat}>
+              <Text style={styles.walletStatLabel}>Расходы</Text>
+              <Text style={[styles.walletStatValue, { color: '#FFA3A3' }]}>
+                −{formatMoney(monthTotals.expense, base)}
               </Text>
             </View>
           </View>
-          <View style={styles.vLine} />
-          <View style={styles.splitItem}>
-            <View style={[styles.dot, { backgroundColor: colors.expense }]} />
-            <View>
-              <Text style={styles.splitLabel}>Расходы</Text>
-              <Text style={[styles.splitValue, { color: colors.expense }]}>
-                {formatMoney(monthTotals.expense, base)}
-              </Text>
-            </View>
-          </View>
-        </View>
 
-        {monthTotals.income > 0 ? (
-          <View style={styles.progressTrack}>
+          <View style={styles.walletTrack}>
             <View
               style={[
-                styles.progressFill,
+                styles.walletFill,
                 {
-                  width: `${Math.min(
-                    100,
-                    (monthTotals.expense / Math.max(monthTotals.income, 1)) * 100,
-                  )}%`,
+                  width: `${Math.max(spentRatio * 100, 2)}%`,
+                  backgroundColor: spentRatio >= 1 ? colors.expense : '#7EE2B8',
                 },
               ]}
             />
           </View>
-        ) : null}
-        {monthTotals.income > 0 ? (
-          <Text style={styles.progressHint}>
-            Потрачено {formatNumber((monthTotals.expense / monthTotals.income) * 100, 0)}% от
-            дохода месяца
+          <Text style={styles.walletHint}>
+            {monthTotals.income > 0
+              ? `Потрачено ${formatNumber(spentRatio * 100, 0)}% дохода месяца`
+              : 'Добавьте доход, чтобы видеть прогресс'}
           </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.actions}>
-        <Pressable
-          onPress={() => onAdd('income')}
-          style={({ pressed }) => [
-            styles.actionBtn,
-            { backgroundColor: colors.incomeSoft, borderColor: `${colors.income}55` },
-            pressed && { opacity: 0.75 },
-          ]}
-        >
-          <Text style={[styles.actionIcon, { color: colors.income }]}>＋</Text>
-          <Text style={[styles.actionText, { color: colors.income }]}>Доход</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onAdd('expense')}
-          style={({ pressed }) => [
-            styles.actionBtn,
-            { backgroundColor: colors.expenseSoft, borderColor: `${colors.expense}55` },
-            pressed && { opacity: 0.75 },
-          ]}
-        >
-          <Text style={[styles.actionIcon, { color: colors.expense }]}>−</Text>
-          <Text style={[styles.actionText, { color: colors.expense }]}>Расход</Text>
-        </Pressable>
-      </View>
-
-      {showReminder ? (
-        <Pressable
-          onPress={() => onAdd('expense')}
-          style={({ pressed }) => [styles.reminder, pressed && { opacity: 0.8 }]}
-        >
-          <Text style={styles.reminderIcon}>🔔</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.reminderTitle}>Не забудьте записать траты</Text>
-            <Text style={styles.reminderText}>За сегодня расходов пока нет</Text>
-          </View>
-          <Text style={styles.reminderAction}>Добавить</Text>
-        </Pressable>
-      ) : null}
-
-      {budgets.length > 0 ? (
-        <>
-          <SectionTitle action="Все" onAction={onOpenBudgets}>
-            Бюджеты
-          </SectionTitle>
-          <View style={styles.budgetCard}>
-            {budgets.map((item, index) => {
-              const category = categoryOf(data.categories, item.categoryId);
-              const ratio = Math.min(item.ratio, 1);
-              return (
-                <View
-                  key={item.categoryId}
-                  style={index > 0 ? styles.budgetRowSpaced : undefined}
-                >
-                  <View style={styles.budgetTop}>
-                    <Text style={styles.budgetIcon}>{category?.icon ?? '🎯'}</Text>
-                    <Text style={styles.budgetName} numberOfLines={1}>
-                      {category?.name ?? 'Категория'}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.budgetLeft,
-                        { color: item.over ? colors.expense : colors.textDim },
-                      ]}
-                    >
-                      {item.over
-                        ? `+${formatMoney(item.spent - item.limit, base)}`
-                        : `${formatMoney(item.remaining, base)}`}
-                    </Text>
-                  </View>
-                  <View style={styles.budgetTrack}>
-                    <View
-                      style={[
-                        styles.budgetFill,
-                        {
-                          width: `${Math.max(ratio * 100, 2)}%`,
-                          backgroundColor: item.over
-                            ? colors.expense
-                            : item.warning
-                              ? colors.warning
-                              : colors.income,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={styles.budgetMeta}>
-                    {formatMoney(item.spent, base)} из {formatMoney(item.limit, base)}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        </>
-      ) : null}
-
-      <SectionTitle action="Все" onAction={onOpenAll}>
-        {data.transactions.length > 0 ? 'Последние операции' : 'Операции'}
-      </SectionTitle>
-
-      {recent.length === 0 ? (
-        <EmptyState
-          icon="🧾"
-          title="Пока пусто"
-          text={'Нажмите «Доход» или «Расход»,\nчтобы добавить первую запись.'}
-        />
-      ) : (
-        <View style={styles.list}>
-          {recent.map((tx, i) => (
-            <View key={tx.id}>
-              <TxRow
-                tx={tx}
-                categories={data.categories}
-                settings={data.settings}
-                onPress={() => onOpenTx(tx)}
-              />
-              {i < recent.length - 1 ? <View style={styles.rowDivider} /> : null}
-            </View>
-          ))}
         </View>
-      )}
 
-      <View style={{ height: spacing.xxl }} />
+        <View style={styles.actions}>
+          <ActionTile icon="arrowDownLeft" label="Доход" color={colors.income} onPress={() => onAdd('income')} />
+          <ActionTile icon="arrowUpRight" label="Расход" color={colors.expense} onPress={() => onAdd('expense')} />
+          <ActionTile icon="target" label="Бюджеты" color={colors.text} onPress={onOpenBudgets} />
+        </View>
+
+        {showReminder ? (
+          <Pressable
+            onPress={() => onAdd('expense')}
+            style={({ pressed }) => [styles.reminder, pressed && { opacity: 0.75 }]}
+          >
+            <View style={styles.reminderIcon}>
+              <Icon name="bell" size={17} color={colors.primaryHi} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.reminderTitle}>Не забудьте записать траты</Text>
+              <Text style={styles.reminderText}>За сегодня расходов пока нет</Text>
+            </View>
+            <Icon name="chevronRight" size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+
+        {budgets.length > 0 ? (
+          <>
+            <SectionTitle action="Все" onAction={onOpenBudgets}>
+              Бюджеты
+            </SectionTitle>
+            <View style={styles.card}>
+              {budgets.map((item, index) => {
+                const category = categoryOf(data.categories, item.categoryId);
+                const ratio = Math.min(item.ratio, 1);
+                return (
+                  <View key={item.categoryId} style={index > 0 ? styles.budgetSpaced : undefined}>
+                    <View style={styles.budgetTop}>
+                      <Text style={styles.budgetEmoji}>{category?.icon ?? '🎯'}</Text>
+                      <Text style={styles.budgetName} numberOfLines={1}>
+                        {category?.name ?? 'Категория'}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.budgetLeft,
+                          { color: item.over ? colors.expense : colors.textDim },
+                        ]}
+                      >
+                        {item.over
+                          ? `+${formatMoney(item.spent - item.limit, base)}`
+                          : `${formatMoney(item.remaining, base)}`}
+                      </Text>
+                    </View>
+                    <View style={styles.budgetTrack}>
+                      <View
+                        style={[
+                          styles.budgetFill,
+                          {
+                            width: `${Math.max(ratio * 100, 2)}%`,
+                            backgroundColor: item.over
+                              ? colors.expense
+                              : item.warning
+                                ? colors.warning
+                                : colors.income,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.budgetMeta}>
+                      {formatMoney(item.spent, base)} из {formatMoney(item.limit, base)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+
+        <View style={styles.listHeader}>
+          <Text style={styles.listTitle}>Операции</Text>
+          <Pressable onPress={onOpenAll} hitSlop={8}>
+            <Text style={styles.listLink}>Все</Text>
+          </Pressable>
+        </View>
+
+        {recent.length === 0 ? (
+          <View style={styles.card}>
+            <EmptyState
+              icon="🧾"
+              title="Пока пусто"
+              text={'Нажмите «Доход» или «Расход»,\nчтобы добавить первую запись.'}
+            />
+          </View>
+        ) : (
+          <View style={styles.card}>
+            {recent.map((tx, i) => (
+              <View key={tx.id}>
+                <TxRow
+                  tx={tx}
+                  categories={data.categories}
+                  settings={data.settings}
+                  onPress={() => onOpenTx(tx)}
+                />
+                {i < recent.length - 1 ? <View style={styles.rowDivider} /> : null}
+              </View>
+            ))}
+          </View>
+        )}
+
+        <View style={{ height: spacing.xxl }} />
+      </View>
     </ScrollView>
+  );
+}
+
+function ActionTile({
+  icon,
+  label,
+  color,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  color: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.7 }]}
+    >
+      <View style={styles.actionIcon}>
+        <Icon name={icon} size={19} color={color} />
+      </View>
+      <Text style={styles.actionLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
 const styles = themedStyles((colors) => ({
   root: { flex: 1 },
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
-  },
-  hello: { color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-  hint: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
-  balanceCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    padding: spacing.xl,
-  },
-  balanceLabel: { color: colors.textDim, fontSize: 13, letterSpacing: 0.4 },
-  balanceValue: {
-    color: colors.text,
-    fontSize: 34,
-    fontWeight: '800',
-    marginTop: 6,
-    letterSpacing: -0.8,
-  },
-  balanceSplit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.xl,
-  },
-  splitItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  splitLabel: { color: colors.textMuted, fontSize: 12 },
-  splitValue: { fontSize: 16, fontWeight: '700', marginTop: 2 },
-  vLine: {
-    width: StyleSheet.hairlineWidth,
-    height: 34,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.md,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceAlt,
-    marginTop: spacing.lg,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.expense,
-  },
-  progressHint: { color: colors.textMuted, fontSize: 11, marginTop: 8 },
-  actions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
-  actionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    height: 52,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  actionIcon: { fontSize: 20, fontWeight: '700', marginTop: -1 },
-  actionText: { fontSize: 15, fontWeight: '700' },
-  reminder: {
+  scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  content: { width: '100%', alignSelf: 'center' },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginTop: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: `${colors.primary}55`,
+    marginBottom: spacing.md,
   },
-  reminderIcon: { fontSize: 18 },
-  reminderTitle: { color: colors.text, fontSize: 13, fontWeight: '700' },
-  reminderText: { color: colors.textDim, fontSize: 11, marginTop: 2 },
-  reminderAction: { color: colors.primaryHi, fontSize: 12, fontWeight: '700' },
-  budgetCard: {
+  greeting: { color: colors.textMuted, fontSize: 12, fontWeight: '500' },
+  title: { color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.6 },
+  roundButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
+  monthRow: { marginBottom: spacing.lg },
+  wallet: {
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+    shadowColor: colors.shadow,
+    shadowOpacity: 1,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
+  walletTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  walletLabel: { color: colors.cardMuted, fontSize: 13 },
+  walletBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  walletBadgeText: { color: colors.cardText, fontSize: 11, fontWeight: '700' },
+  walletValue: {
+    color: colors.cardText,
+    fontSize: 38,
+    fontWeight: '800',
+    letterSpacing: -1.2,
+  },
+  walletValueNegative: { color: '#FFA3A3' },
+  walletStats: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xl },
+  walletStat: { flex: 1 },
+  walletStatLabel: { color: colors.cardMuted, fontSize: 11 },
+  walletStatValue: { fontSize: 15, fontWeight: '700', marginTop: 3 },
+  walletDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 30,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    marginHorizontal: spacing.md,
+  },
+  walletTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    marginTop: spacing.lg,
+    overflow: 'hidden',
+  },
+  walletFill: { height: 5, borderRadius: 3 },
+  walletHint: { color: colors.cardMuted, fontSize: 11, marginTop: 8 },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  actionTile: {
+    flex: 1,
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.borderSoft,
-    padding: spacing.lg,
   },
-  budgetRowSpaced: { marginTop: spacing.lg },
-  budgetTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  budgetIcon: { fontSize: 14 },
+  actionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabel: { color: colors.text, fontSize: 12, fontWeight: '600' },
+  reminder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primarySoft,
+  },
+  reminderIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reminderTitle: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  reminderText: { color: colors.textDim, fontSize: 11, marginTop: 2 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xl,
+    marginBottom: spacing.md,
+    paddingHorizontal: 2,
+  },
+  listTitle: { color: colors.text, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  listLink: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.borderSoft,
+    marginLeft: 52,
+  },
+  budgetSpaced: { marginTop: spacing.lg },
+  budgetTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.sm },
+  budgetEmoji: { fontSize: 14 },
   budgetName: { color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 },
   budgetLeft: { fontSize: 12, fontWeight: '600' },
   budgetTrack: {
@@ -357,17 +434,5 @@ const styles = themedStyles((colors) => ({
     marginTop: 7,
   },
   budgetFill: { height: 5, borderRadius: 3 },
-  budgetMeta: { color: colors.textMuted, fontSize: 11, marginTop: 5 },
-  list: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    paddingHorizontal: spacing.lg,
-  },
-  rowDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.borderSoft,
-    marginLeft: 54,
-  },
+  budgetMeta: { color: colors.textMuted, fontSize: 11, marginTop: 5, marginBottom: spacing.sm },
 }));

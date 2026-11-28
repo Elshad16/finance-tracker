@@ -263,7 +263,12 @@ const styles = themedStyles((colors) => ({
   add: { color: colors.primaryHi, fontSize: 15, fontWeight: '600', textAlign: 'right' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   segmentWrap: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
-  content: { paddingHorizontal: spacing.lg },
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

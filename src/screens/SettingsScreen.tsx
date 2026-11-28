@@ -292,7 +292,12 @@ const styles = themedStyles((colors) => ({
     paddingBottom: spacing.md,
   },
   title: { color: colors.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
-  content: { paddingHorizontal: spacing.lg },
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   card: {
     paddingVertical: 0,
     paddingHorizontal: spacing.lg,

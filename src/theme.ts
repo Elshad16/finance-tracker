@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
 
-import { darkPalette, type Palette } from './theme/palettes';
+import { lightPalette, type Palette } from './theme/palettes';
 
 export { categoryPalette, font, radius, spacing } from './theme/tokens';
 
 export type { Palette };
 
-let current: Palette = darkPalette;
+let current: Palette = lightPalette;
 
 export function getPalette(): Palette {
   return current;

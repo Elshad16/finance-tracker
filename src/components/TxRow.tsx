@@ -8,8 +8,6 @@ import { formatMoney } from '../lib/money';
 import type { Category, Settings, Transaction } from '../types';
 import { colors, radius, spacing } from '../theme';
 
-const FALLBACK_COLOR = colors.textMuted;
-
 export function CategoryAvatar({
   category,
   size = 42,
@@ -17,21 +15,18 @@ export function CategoryAvatar({
   category?: Category;
   size?: number;
 }) {
-  const color = category?.color ?? FALLBACK_COLOR;
   return (
     <View
       style={{
         width: size,
         height: size,
-        borderRadius: size / 2.4,
-        backgroundColor: `${color}22`,
-        borderWidth: 1,
-        borderColor: `${color}55`,
+        borderRadius: radius.pill,
+        backgroundColor: colors.surfaceAlt,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontSize: size * 0.45 }}>{category?.icon ?? '🏷️'}</Text>
+      <Text style={{ fontSize: size * 0.42 }}>{category?.icon ?? '🏷️'}</Text>
     </View>
   );
 }

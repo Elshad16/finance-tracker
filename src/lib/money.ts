@@ -50,3 +50,39 @@ export function parseAmountInput(input: string): number {
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
+
+/**
+ * Превращает поисковый запрос в проверку суммы.
+ * - "120"     → 120, 120.5, 1200, 12000 (совпадение по началу числа)
+ * - "100-500" → диапазон включительно
+ * - "12,5"    → 12,5
+ * Возвращает null, если запрос не про сумму.
+ */
+export function amountMatcher(query: string): ((value: number) => boolean) | null {
+  const cleaned = query.trim().replace(/\s/g, '').replace(',', '.');
+  if (cleaned.length === 0) return null;
+  if (!/^[\d.\-–]+$/.test(cleaned)) return null;
+
+  const range = /^(\d+(?:\.\d+)?)[-–](\d+(?:\.\d+)?)$/.exec(cleaned);
+  if (range) {
+    const a = Number(range[1]);
+    const b = Number(range[2]);
+    const min = Math.min(a, b);
+    const max = Math.max(a, b);
+    return (value) => {
+      const abs = Math.abs(value);
+      return abs >= min - 0.001 && abs <= max + 0.001;
+    };
+  }
+
+  if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    return (value) => {
+      const abs = Math.abs(value);
+      const rounded = Math.round(abs * 100) / 100;
+      const text = String(rounded);
+      return text.startsWith(cleaned) || text.replace('.', ',') === cleaned;
+    };
+  }
+
+  return null;
+}

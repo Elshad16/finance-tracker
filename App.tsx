@@ -14,17 +14,18 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
+import { Icon, type IconName } from './src/components/Icon';
 import { currentMonthKey } from './src/lib/date';
 import { AppProvider, useApp } from './src/store/AppContext';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import type { TabKey, Transaction, TxType } from './src/types';
-import { colors, spacing } from './src/theme';
+import { colors, radius, spacing } from './src/theme';
 
-const TABS: Array<{ key: TabKey; label: string; icon: string }> = [
-  { key: 'home', label: 'Главная', icon: '🏠' },
-  { key: 'transactions', label: 'Операции', icon: '🧾' },
-  { key: 'stats', label: 'Статистика', icon: '📊' },
-  { key: 'settings', label: 'Настройки', icon: '⚙️' },
+const TABS: Array<{ key: TabKey; label: string; icon: IconName }> = [
+  { key: 'home', label: 'Главная', icon: 'home' },
+  { key: 'transactions', label: 'Операции', icon: 'list' },
+  { key: 'stats', label: 'Статистика', icon: 'chart' },
+  { key: 'settings', label: 'Настройки', icon: 'settings' },
 ];
 
 function Shell() {
@@ -87,23 +88,31 @@ function Shell() {
         ) : null}
       </View>
 
-      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
-        {TABS.map((item) => {
-          const active = tab === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              testID={`tab-${item.key}`}
-              onPress={() => setTab(item.key)}
-              style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}
-            >
-              <Text style={[styles.tabIcon, !active && styles.tabIconDim]}>{item.icon}</Text>
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <View style={styles.tabBar}>
+          {TABS.map((item) => {
+            const active = tab === item.key;
+            return (
+              <Pressable
+                key={item.key}
+                testID={`tab-${item.key}`}
+                onPress={() => setTab(item.key)}
+                style={({ pressed }) => [styles.tab, pressed && { opacity: 0.7 }]}
+              >
+                <View style={[styles.tabIconWrap, active && styles.tabIconWrapActive]}>
+                  <Icon
+                    name={item.icon}
+                    size={21}
+                    color={active ? colors.bg : colors.textMuted}
+                  />
+                </View>
+                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       <AddTransactionSheet
@@ -161,18 +170,37 @@ const styles = themedStyles((colors) => ({
     gap: spacing.lg,
   },
   logo: { color: colors.primaryHi, fontSize: 44, fontWeight: '800' },
+  tabBarWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: colors.bgElevated,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSoft,
-    paddingTop: 8,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    shadowColor: colors.shadow,
+    shadowOpacity: 1,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 2 },
-  tabIcon: { fontSize: 19 },
-  tabIconDim: { opacity: 0.55 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 2 },
+  tabIconWrap: {
+    width: 46,
+    height: 34,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabIconWrapActive: { backgroundColor: colors.primary },
   tabLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '600' },
-  tabLabelActive: { color: colors.primaryHi },
+  tabLabelActive: { color: colors.text },
   overlay: {
     position: 'absolute',
     top: 0,

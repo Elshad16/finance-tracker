@@ -26,6 +26,8 @@ export interface Settings {
   baseCurrency: string;
   currencies: CurrencyDef[];
   reminder: ReminderSettings;
+  /** ISO-время последнего успешного обновления курсов из интернета. */
+  ratesUpdatedAt?: string;
 }
 
 export interface Transaction {

@@ -1,6 +1,6 @@
 {
   "name": "finance-tracker",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -8,7 +8,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "build:logic": "tsc --ignoreConfig src/lib/date.ts src/lib/money.ts src/lib/selectors.ts src/lib/defaults.ts src/lib/budgets.ts src/lib/recurring.ts src/lib/id.ts src/theme/tokens.ts src/types.ts --outDir tests/build --module commonjs --target es2020 --moduleResolution node10 --ignoreDeprecations 6.0 --skipLibCheck",
+    "build:logic": "tsc --ignoreConfig src/lib/date.ts src/lib/money.ts src/lib/selectors.ts src/lib/defaults.ts src/lib/budgets.ts src/lib/recurring.ts src/lib/rates.ts src/lib/id.ts src/theme/tokens.ts src/types.ts --outDir tests/build --module commonjs --target es2020 --moduleResolution node10 --ignoreDeprecations 6.0 --skipLibCheck",
     "test:logic": "npm run build:logic && node tests/logic.test.js",
     "test:ui": "jest --runInBand",
     "test": "npm run test:logic && npm run test:ui",

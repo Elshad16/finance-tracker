@@ -327,7 +327,12 @@ const styles = themedStyles((colors) => ({
   back: { color: colors.textDim, fontSize: 15 },
   add: { color: colors.primaryHi, fontSize: 15, fontWeight: '600', textAlign: 'right' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  content: { paddingHorizontal: spacing.lg },
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   hint: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginBottom: spacing.lg },
   row: {
     flexDirection: 'row',

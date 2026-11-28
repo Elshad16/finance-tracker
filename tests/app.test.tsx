@@ -81,14 +81,14 @@ describe('Приложение «Финансы»', () => {
     ).toBeTruthy();
   });
 
-  it('переключает тему на светлую', async () => {
+  it('переключает тему на тёмную', async () => {
     const view = await render(<App />);
     await view.findByText('Мои финансы', {}, FIND);
     await fireEvent.press(view.getByTestId('tab-settings'));
     await view.findByText('Оформление', {}, FIND);
 
-    expect(colors.bg).toBe(darkPalette.bg);
-    await fireEvent.press(view.getByText('Светлая'));
     expect(colors.bg).toBe(lightPalette.bg);
+    await fireEvent.press(view.getByText('Тёмная'));
+    expect(colors.bg).toBe(darkPalette.bg);
   });
 });
