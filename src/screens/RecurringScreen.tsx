@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { formatMoney, parseAmountInput } from '../lib/money';
@@ -24,16 +25,17 @@ const DAY_CHOICES = [1, 2, 3, 5, 7, 10, 15, 20, 25, 28];
 
 export function RecurringScreen({ onClose }: { onClose: () => void }) {
   const { data, addRecurring, updateRecurring, deleteRecurring } = useApp();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<RecurringRule | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const base = baseCurrencyOf(data.settings);
 
   const askDelete = (rule: RecurringRule) => {
-    Alert.alert('Удалить правило?', 'Созданные ранее операции останутся.', [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(t('recurring.deleteTitle'), t('recurring.deleteText'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Удалить',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => deleteRecurring(rule.id),
       },
@@ -44,9 +46,9 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
     <View style={styles.root}>
       <View style={styles.header}>
         <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ Назад</Text>
+          <Text style={styles.back}>‹ {t('common.back')}</Text>
         </Pressable>
-        <Text style={styles.title}>Регулярные</Text>
+        <Text style={styles.title}>{t('recurring.title')}</Text>
         <Pressable
           onPress={() => {
             setEditing(null);
@@ -55,7 +57,7 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
           hitSlop={10}
           style={styles.headerBtn}
         >
-          <Text style={styles.add}>+ Новая</Text>
+          <Text style={styles.add}>{t('recurring.newAction')}</Text>
         </Pressable>
       </View>
 
@@ -66,16 +68,13 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.hint}>
-          Повторяющиеся операции создаются автоматически раз в месяц, когда наступает
-          выбранный день. Например, аренда 5-го числа или зарплата 10-го.
-        </Text>
+        <Text style={styles.hint}>{t('recurring.hint')}</Text>
 
         {data.recurring.length === 0 ? (
           <EmptyState
             icon="🔁"
-            title="Пока нет правил"
-            text={'Добавьте аренду, зарплату или подписку —\nи они будут записываться сами.'}
+            title={t('recurring.emptyTitle')}
+            text={t('recurring.emptyText')}
           />
         ) : (
           data.recurring.map((rule) => {
@@ -95,8 +94,8 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>{categoryName(category)}</Text>
                   <Text style={styles.meta}>
-                    {rule.dayOfMonth}-го числа ·{' '}
-                    {rule.lastAppliedMonth ? 'создано за текущий месяц' : 'ещё не создавалось'}
+                    {t('recurring.dayOfMonth', { day: rule.dayOfMonth })} ·{' '}
+                    {rule.lastAppliedMonth ? t('recurring.applied') : t('recurring.notApplied')}
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
@@ -114,7 +113,7 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
                         { color: rule.enabled ? colors.income : colors.textMuted },
                       ]}
                     >
-                      {rule.enabled ? 'включено' : 'выключено'}
+                      {rule.enabled ? t('recurring.enabled') : t('recurring.disabled')}
                     </Text>
                   </Pressable>
                 </View>
@@ -122,9 +121,7 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
             );
           })
         )}
-        <Text style={styles.footerHint}>
-          Нажмите на правило, чтобы изменить. Долгое нажатие — удалить.
-        </Text>
+        <Text style={styles.footerHint}>{t('recurring.editHint')}</Text>
       </ScrollView>
 
       <RecurringEditor
@@ -171,6 +168,7 @@ function RecurringEditor({
   onDelete?: () => void;
 }) {
   const { data } = useApp();
+  const { t } = useT();
   const base = baseCurrencyOf(data.settings);
   const [type, setType] = useState<TxType>('expense');
   const [amountStr, setAmountStr] = useState('');
@@ -213,19 +211,19 @@ function RecurringEditor({
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <View style={styles.handle} />
           <Text style={styles.sheetTitle}>
-            {rule ? 'Изменить правило' : 'Новое правило'}
+            {rule ? t('recurring.editTitle') : t('recurring.newTitle')}
           </Text>
 
           <Segmented
             value={type}
             onChange={(key) => setType(key as TxType)}
             options={[
-              { key: 'expense', label: 'Расход', color: colors.expense },
-              { key: 'income', label: 'Доход', color: colors.income },
+              { key: 'expense', label: t('add.expense'), color: colors.expense },
+              { key: 'income', label: t('add.income'), color: colors.income },
             ]}
           />
 
-          <Text style={styles.label}>Сумма, {base.code}</Text>
+          <Text style={styles.label}>{t('recurring.amount', { code: base.code })}</Text>
           <TextInput
             value={amountStr}
             onChangeText={setAmountStr}
@@ -235,7 +233,7 @@ function RecurringEditor({
             style={styles.input}
           />
 
-          <Text style={styles.label}>Категория</Text>
+          <Text style={styles.label}>{t('recurring.category')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
             <View style={styles.chips}>
               {categories.map((cat) => (
@@ -258,7 +256,7 @@ function RecurringEditor({
             </View>
           </ScrollView>
 
-          <Text style={styles.label}>День месяца</Text>
+          <Text style={styles.label}>{t('recurring.day')}</Text>
           <View style={styles.days}>
             {DAY_CHOICES.map((value) => (
               <Pressable
@@ -273,18 +271,18 @@ function RecurringEditor({
             ))}
           </View>
 
-          <Text style={styles.label}>Комментарий</Text>
+          <Text style={styles.label}>{t('recurring.comment')}</Text>
           <TextInput
             value={note}
             onChangeText={setNote}
-            placeholder="Например, аренда квартиры"
+            placeholder={t('recurring.commentPlaceholder')}
             placeholderTextColor={colors.textMuted}
             style={styles.input}
             maxLength={80}
           />
 
           <Button
-            title={rule ? 'Сохранить' : 'Добавить правило'}
+            title={rule ? t('recurring.saveRule') : t('recurring.addRule')}
             onPress={() => {
               if (!(amount > 0) || !categoryId) return;
               onSave({
@@ -302,7 +300,7 @@ function RecurringEditor({
           />
           {onDelete ? (
             <Button
-              title="Удалить правило"
+              title={t('recurring.deleteRule')}
               variant="ghost"
               onPress={onDelete}
               textStyle={{ color: colors.expense }}
