@@ -19,11 +19,13 @@ import { isRatesStale, mergeRates, fetchRates } from '../lib/rates';
 import { applyRecurring } from '../lib/recurring';
 import { useTheme } from '../theme/ThemeContext';
 import type {
+  Account,
   AppData,
   Category,
   RecurringRule,
   Settings,
   Transaction,
+  Transfer,
 } from '../types';
 import {
   parseJson,
@@ -72,6 +74,11 @@ interface AppContextValue {
   addRecurring: (input: Omit<RecurringRule, 'id' | 'lastAppliedMonth'>) => void;
   updateRecurring: (id: string, patch: Partial<Omit<RecurringRule, 'id'>>) => void;
   deleteRecurring: (id: string) => void;
+  addAccount: (input: Omit<Account, 'id'>) => void;
+  updateAccount: (id: string, patch: Partial<Omit<Account, 'id'>>) => void;
+  deleteAccount: (id: string, reassignToId: string) => void;
+  addTransfer: (input: Omit<Transfer, 'id' | 'createdAt'>) => void;
+  deleteTransfer: (id: string) => void;
   /** Импорт бэкапа: данные проверяются, ошибки не ломают приложение. */
   importData: (raw: unknown) => ImportResult;
   /** Замена данных изнутри приложения (например, смена базовой валюты). */
@@ -403,6 +410,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setData((prev) => ({ ...prev, recurring: prev.recurring.filter((r) => r.id !== id) }));
   }, []);
 
+  const addAccount = useCallback((input: Omit<Account, 'id'>) => {
+    setData((prev) => ({
+      ...prev,
+      accounts: [...prev.accounts, { ...input, id: makeId() }],
+    }));
+  }, []);
+
+  const updateAccount = useCallback((id: string, patch: Partial<Omit<Account, 'id'>>) => {
+    setData((prev) => ({
+      ...prev,
+      accounts: prev.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+  }, []);
+
+  const deleteAccount = useCallback((id: string, reassignToId: string) => {
+    setData((prev) => {
+      const fallback = prev.accounts.find((a) => a.id === reassignToId && a.id !== id);
+      return {
+        ...prev,
+        accounts: prev.accounts.filter((a) => a.id !== id),
+        transactions: fallback
+          ? prev.transactions.map((t) =>
+              (t.accountId ?? 'main') === id ? { ...t, accountId: fallback.id } : t,
+            )
+          : prev.transactions,
+        transfers: prev.transfers.filter(
+          (t) => t.fromAccountId !== id && t.toAccountId !== id,
+        ),
+      };
+    });
+  }, []);
+
+  const addTransfer = useCallback((input: Omit<Transfer, 'id' | 'createdAt'>) => {
+    const transfer: Transfer = { ...input, id: makeId(), createdAt: Date.now() };
+    setData((prev) => ({ ...prev, transfers: [transfer, ...prev.transfers] }));
+  }, []);
+
+  const deleteTransfer = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, transfers: prev.transfers.filter((t) => t.id !== id) }));
+  }, []);
+
   const importData = useCallback(
     (raw: unknown): ImportResult => {
       const cleaned = sanitizeAppData(raw);
@@ -468,6 +516,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addRecurring,
       updateRecurring,
       deleteRecurring,
+      addAccount,
+      updateAccount,
+      deleteAccount,
+      addTransfer,
+      deleteTransfer,
       importData,
       replaceData,
       resetData,
@@ -489,6 +542,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addRecurring,
       updateRecurring,
       deleteRecurring,
+      addAccount,
+      updateAccount,
+      deleteAccount,
+      addTransfer,
+      deleteTransfer,
       importData,
       replaceData,
       resetData,
@@ -519,6 +577,11 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     addRecurring,
     updateRecurring,
     deleteRecurring,
+    addAccount,
+    updateAccount,
+    deleteAccount,
+    addTransfer,
+    deleteTransfer,
     importData,
     replaceData,
     resetData,
@@ -536,6 +599,11 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     addRecurring,
     updateRecurring,
     deleteRecurring,
+    addAccount,
+    updateAccount,
+    deleteAccount,
+    addTransfer,
+    deleteTransfer,
     importData,
     replaceData,
     resetData,

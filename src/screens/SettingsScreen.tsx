@@ -86,11 +86,13 @@ export function SettingsScreen({
   onOpenCurrencies,
   onOpenBudgets,
   onOpenRecurring,
+  onOpenAccounts,
 }: {
   onOpenCategories: () => void;
   onOpenCurrencies: () => void;
   onOpenBudgets: () => void;
   onOpenRecurring: () => void;
+  onOpenAccounts: () => void;
 }) {
   const { data, updateSettings, importData, resetData } = useApp();
   const { mode, setMode, accent } = useTheme();
@@ -226,6 +228,13 @@ export function SettingsScreen({
             label={t('settings.currenciesRates')}
             value={`${data.settings.currencies.length}`}
             onPress={onOpenCurrencies}
+          />
+          <Divider />
+          <Row
+            icon="💳"
+            label={t('accounts.title')}
+            value={`${data.accounts.length}`}
+            onPress={onOpenAccounts}
           />
           <Divider />
           <Row

@@ -15,6 +15,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddTransactionSheet } from './src/screens/AddTransactionSheet';
+import { AccountsScreen } from './src/screens/AccountsScreen';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { BudgetsScreen } from './src/screens/BudgetsScreen';
 import { RecurringScreen } from './src/screens/RecurringScreen';
@@ -51,7 +52,7 @@ function Shell() {
     null,
   );
   const [overlay, setOverlay] = useState<
-    'categories' | 'currencies' | 'budgets' | 'recurring' | null
+    'categories' | 'currencies' | 'budgets' | 'recurring' | 'accounts' | null
   >(null);
 
   if (!ready) {
@@ -103,6 +104,7 @@ function Shell() {
             onOpenCurrencies={() => setOverlay('currencies')}
             onOpenBudgets={() => setOverlay('budgets')}
             onOpenRecurring={() => setOverlay('recurring')}
+            onOpenAccounts={() => setOverlay('accounts')}
           />
         ) : null}
       </View>
@@ -146,6 +148,11 @@ function Shell() {
       {overlay === 'recurring' ? (
         <View style={styles.overlay}>
           <RecurringScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+      {overlay === 'accounts' ? (
+        <View style={styles.overlay}>
+          <AccountsScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
     </View>
