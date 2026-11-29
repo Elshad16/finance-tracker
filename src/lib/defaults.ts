@@ -79,6 +79,7 @@ export function defaultCategories(): Category[] {
   const expenses: Category[] = expenseSeed.map(([id, name, icon], i) => ({
     id: `exp_${id}`,
     name,
+    nameKey: `categories.${id}`,
     icon,
     color: categoryPalette[i % categoryPalette.length],
     type: 'expense',
@@ -86,6 +87,7 @@ export function defaultCategories(): Category[] {
   const incomes: Category[] = incomeSeed.map(([id, name, icon], i) => ({
     id: `inc_${id}`,
     name,
+    nameKey: `categories.${id}`,
     icon,
     color: categoryPalette[(i + 4) % categoryPalette.length],
     type: 'income',

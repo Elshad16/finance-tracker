@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baseCurrencyOf, categoryOf } from '../lib/selectors';
+import { categoryName } from '../i18n/labels';
 import { formatDateShort } from '../lib/date';
 import { formatMoney } from '../lib/money';
 import type { Category, Settings, Transaction } from '../types';
@@ -64,7 +65,7 @@ export function TxRow({
       <CategoryAvatar category={category} />
       <View style={styles.middle}>
         <Text style={styles.title} numberOfLines={1}>
-          {category?.name ?? 'Без категории'}
+          {categoryName(category)}
         </Text>
         <Text style={styles.subtitle} numberOfLines={1}>
           {subtitle}

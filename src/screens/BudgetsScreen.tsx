@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { categoryName } from '../i18n/labels';
 import { Button, EmptyState } from '../components/ui';
 import { currentMonthKey } from '../lib/date';
 import { budgetProgress } from '../lib/budgets';
@@ -108,7 +109,7 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
               <CategoryAvatar category={category} />
               <View style={styles.rowBody}>
                 <View style={styles.rowTop}>
-                  <Text style={styles.name}>{category.name}</Text>
+                  <Text style={styles.name}>{categoryName(category)}</Text>
                   <Text style={styles.amount}>
                     {limit > 0
                       ? `${formatMoney(spent, base)} из ${formatMoney(limit, base)}`

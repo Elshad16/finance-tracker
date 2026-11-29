@@ -42,6 +42,11 @@ jest.mock('expo-document-picker', () => ({
   getDocumentAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
 }));
 
+// В тестах язык фиксируем на русском, чтобы тексты были предсказуемы.
+jest.mock('expo-localization', () => ({
+  getLocales: () => [{ languageCode: 'ru', languageTag: 'ru-RU' }],
+}));
+
 // В тестах нативная SQLite недоступна: приложение прозрачно уйдёт
 // на хранилище в памяти (src/db/memory.ts).
 jest.mock('expo-sqlite', () => ({

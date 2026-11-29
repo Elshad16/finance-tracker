@@ -47,6 +47,7 @@ import { en } from '../src/i18n/en';
 import { kk } from '../src/i18n/kk';
 import { ru } from '../src/i18n/ru';
 import { pluralIndex, pluralWord, setLanguage, translate } from '../src/i18n';
+import { categoryName } from '../src/i18n/labels';
 import type { Category, CurrencyDef, RecurringRule, Transaction } from '../src/types';
 
 const cats = defaultCategories();
@@ -509,6 +510,27 @@ describe('i18n', () => {
     expect(translate('ru', 'home.spentPercent', { percent: 16 })).toBe(
       'Потрачено 16% дохода месяца',
     );
+  });
+
+  it('переводит стандартные категории, но не пользовательские', () => {
+    const foodCategory = cats.find((c) => c.id === 'exp_food')!;
+    const custom: Category = {
+      id: 'custom-1',
+      name: 'Моя категория',
+      icon: '⭐',
+      color: '#123456',
+      type: 'expense',
+    };
+
+    setLanguage('en');
+    expect(categoryName(foodCategory)).toBe('Groceries');
+    expect(categoryName(custom)).toBe('Моя категория');
+
+    setLanguage('kk');
+    expect(categoryName(foodCategory)).toBe('Азық-түлік');
+
+    setLanguage('ru');
+    expect(categoryName(foodCategory)).toBe('Продукты');
   });
 });
 

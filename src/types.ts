@@ -3,6 +3,8 @@ export type TxType = 'expense' | 'income';
 export interface Category {
   id: string;
   name: string;
+  /** Ключ перевода для стандартных категорий; у пользовательских отсутствует. */
+  nameKey?: string;
   icon: string;
   color: string;
   type: TxType;
@@ -12,6 +14,8 @@ export interface CurrencyDef {
   code: string;
   symbol: string;
   name: string;
+  /** Ключ перевода для стандартных валют; у добавленных вручную отсутствует. */
+  nameKey?: string;
   /** Сколько единиц базовой валюты стоит 1 единица этой валюты. Для базовой = 1. */
   rate: number;
 }

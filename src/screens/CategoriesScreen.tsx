@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { categoryName } from '../i18n/labels';
 import { Button, Segmented } from '../components/ui';
 import { categoryPalette, colors, radius, spacing } from '../theme';
 import { useApp } from '../store/AppContext';
@@ -108,7 +109,7 @@ export function CategoriesScreen({ onClose }: { onClose: () => void }) {
           >
             <CategoryAvatar category={cat} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{cat.name}</Text>
+              <Text style={styles.name}>{categoryName(cat)}</Text>
               <Text style={styles.meta}>{usage.get(cat.id) ?? 0} операций</Text>
             </View>
             <Text style={styles.chevron}>›</Text>
@@ -125,8 +126,16 @@ export function CategoriesScreen({ onClose }: { onClose: () => void }) {
         category={editing}
         onClose={() => setEditorOpen(false)}
         onSave={(payload) => {
-          if (editing) updateCategory(editing.id, payload);
-          else addCategory({ ...payload, type });
+          if (editing) {
+            // Если стандартную категорию переименовали — она становится пользовательской.
+            const renamed = payload.name !== categoryName(editing);
+            updateCategory(editing.id, {
+              ...payload,
+              nameKey: renamed ? undefined : editing.nameKey,
+            });
+          } else {
+            addCategory({ ...payload, type });
+          }
           setEditorOpen(false);
         }}
         onDelete={
@@ -163,7 +172,7 @@ function CategoryEditor({
 
   React.useEffect(() => {
     if (!visible) return;
-    setName(category?.name ?? '');
+    setName(categoryName(category));
     setIcon(category?.icon ?? EMOJIS[0]);
     setColor(category?.color ?? categoryPalette[0]);
   }, [visible, category]);

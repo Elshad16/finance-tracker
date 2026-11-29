@@ -8,6 +8,8 @@ import { Icon } from '../components/Icon';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { CategoryAvatar } from '../components/TxRow';
 import { EmptyState, SectionTitle, Segmented } from '../components/ui';
+import { useT } from '../i18n';
+import { categoryName } from '../i18n/labels';
 import { addMonthsKey, lastMonthKeys } from '../lib/date';
 import { formatMoney, formatNumber } from '../lib/money';
 import {
@@ -30,6 +32,7 @@ export function StatsScreen({
   onChangeMonth: (key: string) => void;
 }) {
   const { data } = useApp();
+  const { t, p } = useT();
   const [type, setType] = useState<TxType>('expense');
   const base = baseCurrencyOf(data.settings);
   const { width } = useWindowDimensions();
@@ -67,7 +70,7 @@ export function StatsScreen({
     <View style={styles.root}>
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
-          Статистика
+          {t('nav.stats')}
         </Text>
         <MonthSwitcher monthKey={monthKey} onChange={onChangeMonth} />
       </View>
@@ -80,8 +83,8 @@ export function StatsScreen({
           value={type}
           onChange={(key) => setType(key as TxType)}
           options={[
-            { key: 'expense', label: 'Расходы', color: colors.expense },
-            { key: 'income', label: 'Доходы', color: colors.income },
+            { key: 'expense', label: t('common.expense'), color: colors.expense },
+            { key: 'income', label: t('common.income'), color: colors.income },
           ]}
         />
 
@@ -95,12 +98,14 @@ export function StatsScreen({
             }))}
           >
             <Text style={styles.heroLabel}>
-              {type === 'expense' ? 'Расходы' : 'Доходы'} за месяц
+              {type === 'expense' ? t('stats.monthExpenses') : t('stats.monthIncome')}
             </Text>
             <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(totalForType, base)}
             </Text>
-            <Text style={styles.heroSub}>{slices.length} категорий</Text>
+            <Text style={styles.heroSub}>
+              {slices.length} {p('plural.categories', slices.length)}
+            </Text>
           </DonutChart>
         </View>
 
@@ -112,7 +117,7 @@ export function StatsScreen({
             <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(totals.income, base)}
             </Text>
-            <Text style={styles.summaryLabel}>Доходы</Text>
+            <Text style={styles.summaryLabel}>{t('common.income')}</Text>
           </View>
           <View style={styles.summaryCard}>
             <View style={[styles.summaryIcon, { backgroundColor: colors.expenseSoft }]}>
@@ -121,7 +126,7 @@ export function StatsScreen({
             <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(totals.expense, base)}
             </Text>
-            <Text style={styles.summaryLabel}>Расходы</Text>
+            <Text style={styles.summaryLabel}>{t('common.expense')}</Text>
           </View>
         </View>
 
@@ -143,9 +148,7 @@ export function StatsScreen({
                 {formatNumber(Math.abs(delta) * 100, 1)}%
               </Text>
               <Text style={styles.deltaText}>
-                {delta > 0
-                  ? 'расходы выросли к прошлому месяцу'
-                  : 'расходы снизились к прошлому месяцу'}
+                {delta > 0 ? t('stats.grew') : t('stats.fell')}
               </Text>
             </View>
             <Icon
@@ -158,7 +161,7 @@ export function StatsScreen({
 
         {hasData ? (
           <>
-            <SectionTitle>По категориям</SectionTitle>
+            <SectionTitle>{t('stats.byCategories')}</SectionTitle>
             <View style={styles.catCard}>
               {slices.map((slice, i) => {
                 const cat = categoryOf(data.categories, slice.categoryId);
@@ -169,7 +172,7 @@ export function StatsScreen({
                       <View style={styles.catMiddle}>
                         <View style={styles.catTitleRow}>
                           <Text style={styles.catName} numberOfLines={1}>
-                            {cat?.name ?? 'Без категории'}
+                            {categoryName(cat)}
                           </Text>
                           <Text style={styles.catAmount} numberOfLines={1}>
                             {formatMoney(slice.total, base)}
@@ -187,7 +190,10 @@ export function StatsScreen({
                           />
                         </View>
                         <Text style={styles.catMeta}>
-                          {formatNumber(slice.share * 100, 0)}% · {slice.count} оп.
+                          {t('stats.meta', {
+                            percent: formatNumber(slice.share * 100, 0),
+                            ops: `${slice.count} ${p('plural.operationsShort', slice.count)}`,
+                          })}
                         </Text>
                       </View>
                     </View>
@@ -200,12 +206,12 @@ export function StatsScreen({
         ) : (
           <EmptyState
             icon="📊"
-            title="Нет данных"
-            text={'Добавьте операции, и здесь появится\nструктура расходов и доходов.'}
+            title={t('stats.emptyTitle')}
+            text={t('stats.emptyText')}
           />
         )}
 
-        <SectionTitle>Динамика за 6 месяцев</SectionTitle>
+        <SectionTitle>{t('stats.dynamics')}</SectionTitle>
         <View style={styles.chartCard}>
           <BarChart points={series} />
         </View>

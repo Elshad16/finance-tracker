@@ -18,6 +18,7 @@ import { CurrencyPill, CurrencyPickerModal } from '../components/CurrencyPicker'
 import { CalendarModal } from '../components/CalendarModal';
 import { Keypad } from '../components/Keypad';
 import { CategoryAvatar } from '../components/TxRow';
+import { categoryName } from '../i18n/labels';
 import { Button, Segmented } from '../components/ui';
 import { formatDayHeader, todayISO } from '../lib/date';
 import { formatNumber, parseAmountInput } from '../lib/money';
@@ -223,7 +224,7 @@ export function AddTransactionSheet({
                     style={[styles.catName, active && { color: colors.text }]}
                     numberOfLines={1}
                   >
-                    {cat.name}
+                    {categoryName(cat)}
                   </Text>
                 </Pressable>
               );

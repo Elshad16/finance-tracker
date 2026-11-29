@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 
 import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { Icon, type IconName } from '../components/Icon';
+import { useT } from '../i18n';
+import { categoryName } from '../i18n/labels';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
 import { EmptyState, SectionTitle } from '../components/ui';
@@ -39,6 +41,7 @@ export function HomeScreen({
   onOpenBudgets: () => void;
 }) {
   const { data, updateSettings } = useApp();
+  const { t } = useT();
   const base = baseCurrencyOf(data.settings);
   const { width } = useWindowDimensions();
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
@@ -91,10 +94,10 @@ export function HomeScreen({
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.greeting}>
-              {isCurrent ? 'Текущий месяц' : monthTitle(monthKey)}
+              {isCurrent ? t('home.currentMonth') : monthTitle(monthKey)}
             </Text>
             <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
-              Мои финансы
+              {t('home.title')}
             </Text>
           </View>
           <Pressable
@@ -112,7 +115,7 @@ export function HomeScreen({
 
         <View style={styles.wallet}>
           <View style={styles.walletTop}>
-            <Text style={styles.walletLabel}>Общий баланс</Text>
+            <Text style={styles.walletLabel}>{t('home.totalBalance')}</Text>
             <Pressable
               onPress={() => setCurrencyPickerOpen(true)}
               style={({ pressed }) => [styles.walletBadge, pressed && { opacity: 0.7 }]}
@@ -132,14 +135,14 @@ export function HomeScreen({
 
           <View style={styles.walletStats}>
             <View style={styles.walletStat}>
-              <Text style={styles.walletStatLabel}>Доходы</Text>
+              <Text style={styles.walletStatLabel}>{t('common.income')}</Text>
               <Text style={[styles.walletStatValue, { color: '#7EE2B8' }]}>
                 +{inDisplay(monthTotals.income)}
               </Text>
             </View>
             <View style={styles.walletDivider} />
             <View style={styles.walletStat}>
-              <Text style={styles.walletStatLabel}>Расходы</Text>
+              <Text style={styles.walletStatLabel}>{t('common.expense')}</Text>
               <Text style={[styles.walletStatValue, { color: '#FFA3A3' }]}>
                 −{inDisplay(monthTotals.expense)}
               </Text>
@@ -159,8 +162,8 @@ export function HomeScreen({
           </View>
           <Text style={styles.walletHint}>
             {monthTotals.income > 0
-              ? `Потрачено ${formatNumber(spentRatio * 100, 0)}% дохода месяца`
-              : 'Добавьте доход, чтобы видеть прогресс'}
+              ? t('home.spentPercent', { percent: formatNumber(spentRatio * 100, 0) })
+              : t('home.addIncomeHint')}
           </Text>
           {display.code !== base.code ? (
             <Text style={styles.walletHint}>
@@ -170,9 +173,24 @@ export function HomeScreen({
         </View>
 
         <View style={styles.actions}>
-          <ActionTile icon="arrowDownLeft" label="Доход" color={colors.income} onPress={() => onAdd('income')} />
-          <ActionTile icon="arrowUpRight" label="Расход" color={colors.expense} onPress={() => onAdd('expense')} />
-          <ActionTile icon="target" label="Бюджеты" color={colors.text} onPress={onOpenBudgets} />
+          <ActionTile
+            icon="arrowDownLeft"
+            label={t('home.actionIncome')}
+            color={colors.income}
+            onPress={() => onAdd('income')}
+          />
+          <ActionTile
+            icon="arrowUpRight"
+            label={t('home.actionExpense')}
+            color={colors.expense}
+            onPress={() => onAdd('expense')}
+          />
+          <ActionTile
+            icon="target"
+            label={t('home.actionBudgets')}
+            color={colors.text}
+            onPress={onOpenBudgets}
+          />
         </View>
 
         {showReminder ? (
@@ -184,8 +202,8 @@ export function HomeScreen({
               <Icon name="bell" size={17} color={colors.primaryHi} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.reminderTitle}>Не забудьте записать траты</Text>
-              <Text style={styles.reminderText}>За сегодня расходов пока нет</Text>
+              <Text style={styles.reminderTitle}>{t('home.reminderTitle')}</Text>
+              <Text style={styles.reminderText}>{t('home.reminderText')}</Text>
             </View>
             <Icon name="chevronRight" size={18} color={colors.textMuted} />
           </Pressable>
@@ -193,8 +211,8 @@ export function HomeScreen({
 
         {budgets.length > 0 ? (
           <>
-            <SectionTitle action="Все" onAction={onOpenBudgets}>
-              Бюджеты
+            <SectionTitle action={t('home.allLink')} onAction={onOpenBudgets}>
+              {t('home.budgets')}
             </SectionTitle>
             <View style={styles.card}>
               {budgets.map((item, index) => {
@@ -205,7 +223,7 @@ export function HomeScreen({
                     <View style={styles.budgetTop}>
                       <Text style={styles.budgetEmoji}>{category?.icon ?? '🎯'}</Text>
                       <Text style={styles.budgetName} numberOfLines={1}>
-                        {category?.name ?? 'Категория'}
+                        {categoryName(category)}
                       </Text>
                       <Text
                         style={[
@@ -234,7 +252,10 @@ export function HomeScreen({
                       />
                     </View>
                     <Text style={styles.budgetMeta}>
-                      {formatMoney(item.spent, base)} из {formatMoney(item.limit, base)}
+                      {t('home.of', {
+                        spent: formatMoney(item.spent, base),
+                        limit: formatMoney(item.limit, base),
+                      })}
                     </Text>
                   </View>
                 );
@@ -244,9 +265,9 @@ export function HomeScreen({
         ) : null}
 
         <View style={styles.listHeader}>
-          <Text style={styles.listTitle}>Операции</Text>
+          <Text style={styles.listTitle}>{t('home.operations')}</Text>
           <Pressable onPress={onOpenAll} hitSlop={8}>
-            <Text style={styles.listLink}>Все</Text>
+            <Text style={styles.listLink}>{t('home.allLink')}</Text>
           </Pressable>
         </View>
 
@@ -254,8 +275,8 @@ export function HomeScreen({
           <View style={styles.card}>
             <EmptyState
               icon="🧾"
-              title="Пока пусто"
-              text={'Нажмите «Доход» или «Расход»,\nчтобы добавить первую запись.'}
+              title={t('home.emptyTitle')}
+              text={t('home.emptyText')}
             />
           </View>
         ) : (

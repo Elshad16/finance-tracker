@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { categoryName } from '../i18n/labels';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { baseCurrencyOf, categoryOf } from '../lib/selectors';
@@ -92,7 +93,7 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
               >
                 <CategoryAvatar category={category} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>{category?.name ?? 'Без категории'}</Text>
+                  <Text style={styles.name}>{categoryName(category)}</Text>
                   <Text style={styles.meta}>
                     {rule.dayOfMonth}-го числа ·{' '}
                     {rule.lastAppliedMonth ? 'создано за текущий месяц' : 'ещё не создавалось'}
@@ -250,7 +251,7 @@ function RecurringEditor({
                   ]}
                 >
                   <Text style={styles.chipText}>
-                    {cat.icon} {cat.name}
+                    {cat.icon} {categoryName(cat)}
                   </Text>
                 </Pressable>
               ))}

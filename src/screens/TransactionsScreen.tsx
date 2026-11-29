@@ -11,6 +11,7 @@ import {
 
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { Icon } from '../components/Icon';
+import { useT } from '../i18n';
 import { TxRow } from '../components/TxRow';
 import { Chip, EmptyState } from '../components/ui';
 import { formatDayHeader } from '../lib/date';
@@ -39,6 +40,7 @@ export function TransactionsScreen({
   onOpenTx: (tx: Transaction) => void;
 }) {
   const { data } = useApp();
+  const { t } = useT();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export function TransactionsScreen({
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <Text style={styles.title}>Операции</Text>
+        <Text style={styles.title}>{t('transactions.title')}</Text>
         <MonthSwitcher monthKey={monthKey} onChange={onChangeMonth} />
       </View>
 
@@ -102,7 +104,7 @@ export function TransactionsScreen({
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Заметка, категория или сумма (100-500)"
+          placeholder={t('transactions.searchPlaceholder')}
           placeholderTextColor={colors.textMuted}
           style={styles.searchInput}
           autoCorrect={false}
@@ -110,7 +112,11 @@ export function TransactionsScreen({
           numberOfLines={1}
         />
         {query.length > 0 ? (
-          <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Очистить поиск">
+          <Pressable
+            onPress={() => setQuery('')}
+            hitSlop={8}
+            accessibilityLabel={t('transactions.clearSearch')}
+          >
             <Icon name="close" size={16} color={colors.textMuted} />
           </Pressable>
         ) : null}
@@ -123,20 +129,24 @@ export function TransactionsScreen({
           style={styles.filtersScroll}
           contentContainerStyle={styles.filters}
         >
-          <Chip label="Все" active={filter === 'all'} onPress={() => setFilter('all')} />
+          <Chip label={t('common.all')} active={filter === 'all'} onPress={() => setFilter('all')} />
           <Chip
-            label="Доходы"
+            label={t('common.income')}
             active={filter === 'income'}
             color={colors.income}
             onPress={() => setFilter('income')}
           />
           <Chip
-            label="Расходы"
+            label={t('common.expense')}
             active={filter === 'expense'}
             color={colors.expense}
             onPress={() => setFilter('expense')}
           />
-          <Chip label="Весь период" active={allTime} onPress={() => setAllTime((v) => !v)} />
+          <Chip
+            label={t('transactions.allPeriod')}
+            active={allTime}
+            onPress={() => setAllTime((v) => !v)}
+          />
         </ScrollView>
         <Text style={styles.count}>{filtered.length}</Text>
       </View>
@@ -149,7 +159,7 @@ export function TransactionsScreen({
           contentContainerStyle={styles.catScroll}
         >
           <Chip
-            label="Все категории"
+            label={t('transactions.allCategories')}
             active={categoryId === null}
             onPress={() => setCategoryId(null)}
           />
@@ -176,23 +186,23 @@ export function TransactionsScreen({
       >
         <View style={styles.summaryCard}>
           <Text style={styles.summaryTitle}>
-            {allTime ? 'Сводка за всё время' : 'Сводка за месяц'}
+            {allTime ? t('transactions.summaryAll') : t('transactions.summaryMonth')}
           </Text>
           <View style={styles.summaryRow}>
             <View>
-              <Text style={styles.summaryLabel}>Доходы</Text>
+              <Text style={styles.summaryLabel}>{t('common.income')}</Text>
               <Text style={[styles.summaryValue, { color: colors.income }]}>
                 {formatMoney(totals.income, base)}
               </Text>
             </View>
             <View>
-              <Text style={styles.summaryLabel}>Расходы</Text>
+              <Text style={styles.summaryLabel}>{t('common.expense')}</Text>
               <Text style={[styles.summaryValue, { color: colors.expense }]}>
                 {formatMoney(totals.expense, base)}
               </Text>
             </View>
             <View>
-              <Text style={styles.summaryLabel}>Итого</Text>
+              <Text style={styles.summaryLabel}>{t('common.total')}</Text>
               <Text
                 style={[
                   styles.summaryValue,
@@ -208,11 +218,15 @@ export function TransactionsScreen({
         {groups.length === 0 ? (
           <EmptyState
             icon={hasActiveFilters ? '🔍' : '🧾'}
-            title={hasActiveFilters ? 'Ничего не найдено' : 'За этот месяц пусто'}
+            title={
+              hasActiveFilters
+                ? t('transactions.emptyFiltered')
+                : t('transactions.emptyMonth')
+            }
             text={
               hasActiveFilters
-                ? 'Попробуйте изменить запрос, категорию или включить «Весь период».'
-                : 'Добавьте операцию — она появится здесь.'
+                ? t('transactions.emptyFilteredText')
+                : t('transactions.emptyMonthText')
             }
           />
         ) : (
