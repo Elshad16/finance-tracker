@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { t } from '../i18n';
+
 const CHANNEL_ID = 'reminders';
 
 export type ReminderResult =
@@ -29,7 +31,7 @@ async function ensureChannel(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
   try {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Напоминания',
+      name: t('notifications.channelName'),
       importance: Notifications.AndroidImportance.DEFAULT,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#6366F1',
@@ -66,8 +68,8 @@ export async function scheduleDailyReminder(
     await Notifications.cancelAllScheduledNotificationsAsync();
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Не забудьте записать траты 💸',
-        body: 'Пара секунд — и финансы под контролем.',
+        title: t('notifications.reminderTitle'),
+        body: t('notifications.reminderBody'),
         sound: false,
       },
       trigger: {

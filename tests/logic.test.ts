@@ -43,6 +43,10 @@ import {
   withAccent,
 } from '../src/lib/accent';
 import { darkPalette, lightPalette } from '../src/theme/palettes';
+import { en } from '../src/i18n/en';
+import { kk } from '../src/i18n/kk';
+import { ru } from '../src/i18n/ru';
+import { pluralIndex, pluralWord, setLanguage, translate } from '../src/i18n';
 import type { Category, CurrencyDef, RecurringRule, Transaction } from '../src/types';
 
 const cats = defaultCategories();
@@ -440,6 +444,71 @@ describe('акцентный цвет', () => {
       expect(isValidHex(preset)).toBe(true);
       expect(deriveAccent(preset, false)).not.toBeNull();
     }
+  });
+});
+
+describe('i18n', () => {
+  const keyPaths = (value: unknown, prefix = ''): string[] => {
+    if (Array.isArray(value)) return [prefix];
+    if (value && typeof value === 'object') {
+      return Object.keys(value as Record<string, unknown>)
+        .sort()
+        .flatMap((key) =>
+          keyPaths((value as Record<string, unknown>)[key], prefix ? `${prefix}.${key}` : key),
+        );
+    }
+    return [prefix];
+  };
+
+  it('во всех словарях одинаковый набор ключей', () => {
+    const source = keyPaths(ru);
+    expect(keyPaths(kk)).toEqual(source);
+    expect(keyPaths(en)).toEqual(source);
+  });
+
+  it('plural по правилам ru/kk/en', () => {
+    expect(pluralIndex('ru', 1)).toBe(0);
+    expect(pluralIndex('ru', 2)).toBe(1);
+    expect(pluralIndex('ru', 5)).toBe(2);
+    expect(pluralIndex('ru', 11)).toBe(2);
+    expect(pluralIndex('ru', 21)).toBe(0);
+    expect(pluralIndex('ru', 22)).toBe(1);
+
+    expect(pluralIndex('en', 1)).toBe(0);
+    expect(pluralIndex('en', 2)).toBe(1);
+    expect(pluralIndex('kk', 1)).toBe(0);
+    expect(pluralIndex('kk', 3)).toBe(1);
+
+    expect(pluralWord('ru', 'plural.records', 3)).toBe('записи');
+    expect(pluralWord('ru', 'plural.records', 5)).toBe('записей');
+    expect(pluralWord('en', 'plural.records', 3)).toBe('entries');
+    expect(pluralWord('kk', 'plural.categories', 3)).toBe('санат');
+  });
+
+  it('форматирует числа по языку', () => {
+    setLanguage('en');
+    expect(formatNumber(1234567)).toBe('1,234,567');
+    expect(formatNumber(1234.5)).toBe('1,234.50');
+
+    setLanguage('ru');
+    expect(formatNumber(1234567)).toBe('1\u00A0234\u00A0567');
+    expect(formatNumber(1234.5)).toBe('1\u00A0234,50');
+  });
+
+  it('локализует месяцы', () => {
+    setLanguage('en');
+    expect(monthTitle('2026-11')).toBe('November 2026');
+    setLanguage('kk');
+    expect(monthTitle('2026-11')).toBe('Қараша 2026');
+    setLanguage('ru');
+    expect(monthTitle('2026-11')).toBe('Ноябрь 2026');
+  });
+
+  it('подставляет параметры', () => {
+    setLanguage('ru');
+    expect(translate('ru', 'home.spentPercent', { percent: 16 })).toBe(
+      'Потрачено 16% дохода месяца',
+    );
   });
 });
 

@@ -1,35 +1,4 @@
-const MONTHS_GEN = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-];
-
-const MONTHS_NOM = [
-  'Январь',
-  'Февраль',
-  'Март',
-  'Апрель',
-  'Май',
-  'Июнь',
-  'Июль',
-  'Август',
-  'Сентябрь',
-  'Октябрь',
-  'Ноябрь',
-  'Декабрь',
-];
-
-const WEEKDAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
-const WEEKDAYS_MINI = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+import { t, tList } from '../i18n';
 
 export function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);
@@ -69,12 +38,14 @@ export function addMonthsKey(key: string, delta: number): string {
 
 export function monthTitle(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return `${MONTHS_NOM[m - 1]} ${y}`;
+  const name = tList('date.months')[m - 1] ?? '';
+  return `${name} ${y}`;
 }
 
 export function monthShortTitle(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return `${MONTHS_NOM[m - 1].slice(0, 3).toLowerCase()} ${String(y).slice(2)}`;
+  const name = tList('date.months')[m - 1] ?? '';
+  return `${name.slice(0, 3).toLowerCase()} ${String(y).slice(2)}`;
 }
 
 export function monthYear(key: string): { month: number; year: number } {
@@ -96,7 +67,11 @@ export function firstWeekdayOffset(key: string): number {
 
 export function formatDateLong(iso: string): string {
   const d = parseISODate(iso);
-  return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
+  return t('date.fullDate', {
+    day: d.getDate(),
+    month: tList('date.monthsGenitive')[d.getMonth()],
+    year: d.getFullYear(),
+  });
 }
 
 export function formatDateShort(iso: string): string {
@@ -105,16 +80,19 @@ export function formatDateShort(iso: string): string {
 }
 
 export function formatDayHeader(iso: string): string {
-  const today = todayISO();
-  if (iso === today) return 'Сегодня';
+  if (iso === todayISO()) return t('date.today');
   const yesterday = toISODate(new Date(Date.now() - 86400000));
-  if (iso === yesterday) return 'Вчера';
+  if (iso === yesterday) return t('date.yesterday');
   const d = parseISODate(iso);
-  return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}, ${WEEKDAYS_SHORT[d.getDay()]}`;
+  return t('date.dayHeader', {
+    day: d.getDate(),
+    month: tList('date.monthsGenitive')[d.getMonth()],
+    weekday: tList('date.weekdaysShort')[d.getDay()],
+  });
 }
 
 export function weekdayMinis(): string[] {
-  return WEEKDAYS_MINI;
+  return tList('date.weekdaysMini');
 }
 
 export function lastMonthKeys(anchor: string, count: number): string[] {

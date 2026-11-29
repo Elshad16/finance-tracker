@@ -25,6 +25,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
 import { Icon, type IconName } from './src/components/Icon';
+import { I18nProvider, useT } from './src/i18n';
 import { withAlpha } from './src/lib/accent';
 import { currentMonthKey } from './src/lib/date';
 import { AppProvider, useApp } from './src/store/AppContext';
@@ -32,16 +33,17 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import type { TabKey, Transaction, TxType } from './src/types';
 import { colors, radius, spacing } from './src/theme';
 
-const TABS: Array<{ key: TabKey; label: string; icon: IconName }> = [
-  { key: 'home', label: 'Главная', icon: 'home' },
-  { key: 'transactions', label: 'Операции', icon: 'list' },
-  { key: 'stats', label: 'Статистика', icon: 'chart' },
-  { key: 'settings', label: 'Настройки', icon: 'settings' },
+const TABS: Array<{ key: TabKey; icon: IconName }> = [
+  { key: 'home', icon: 'home' },
+  { key: 'transactions', icon: 'list' },
+  { key: 'stats', icon: 'chart' },
+  { key: 'settings', icon: 'settings' },
 ];
 
 function Shell() {
   const { ready, notice, dismissNotice } = useApp();
   const { palette } = useTheme();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<TabKey>('home');
   const [monthKey, setMonthKey] = useState(currentMonthKey());
@@ -111,6 +113,7 @@ function Shell() {
             <TabButton
               key={item.key}
               item={item}
+              label={t(`nav.${item.key}`)}
               active={tab === item.key}
               onPress={() => setTab(item.key)}
             />
@@ -149,13 +152,22 @@ function Shell() {
   );
 }
 
+function AppShell() {
+  const { data } = useApp();
+  return (
+    <I18nProvider setting={data.settings.language}>
+      <Shell />
+    </I18nProvider>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
         <ErrorBoundary>
           <AppProvider>
-            <Shell />
+            <AppShell />
           </AppProvider>
         </ErrorBoundary>
       </ThemeProvider>
@@ -169,10 +181,12 @@ export default function App() {
  */
 function TabButton({
   item,
+  label,
   active,
   onPress,
 }: {
   item: (typeof TABS)[number];
+  label: string;
   active: boolean;
   onPress: () => void;
 }) {
@@ -219,7 +233,7 @@ function TabButton({
         ellipsizeMode="tail"
         maxFontSizeMultiplier={1.2}
       >
-        {item.label}
+        {label}
       </Text>
     </Pressable>
   );

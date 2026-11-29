@@ -42,6 +42,10 @@ export function sanitizeSettings(raw: unknown, fallback: Settings): Settings {
       typeof obj.accentColor === 'string' && normalizeHex(obj.accentColor)
         ? (normalizeHex(obj.accentColor) as string)
         : undefined,
+    language:
+      obj.language === 'ru' || obj.language === 'kk' || obj.language === 'en'
+        ? obj.language
+        : 'system',
   };
 }
 

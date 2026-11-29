@@ -28,6 +28,8 @@ export interface Settings {
   displayCurrency?: string;
   /** Свой акцентный цвет интерфейса в формате #RRGGBB. */
   accentColor?: string;
+  /** Язык интерфейса; 'system' — по языку устройства. */
+  language?: 'system' | 'ru' | 'kk' | 'en';
   currencies: CurrencyDef[];
   reminder: ReminderSettings;
   /** ISO-время последнего успешного обновления курсов из интернета. */

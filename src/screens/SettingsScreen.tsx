@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { Icon } from '../components/Icon';
+import { useT } from '../i18n';
 import { TimePickerModal } from '../components/TimePickerModal';
 import { Card, Divider, SectionTitle, Segmented } from '../components/ui';
 import {
@@ -27,6 +28,13 @@ import { useApp } from '../store/AppContext';
 import { useTheme } from '../theme/ThemeContext';
 import type { ThemeMode } from '../theme/palettes';
 import { colors, radius, spacing } from '../theme';
+
+const LANGUAGE_OPTIONS = [
+  { value: 'system' as const, labelKey: 'settings.languageSystem' },
+  { value: 'ru' as const, labelKey: 'settings.languageRu' },
+  { value: 'kk' as const, labelKey: 'settings.languageKk' },
+  { value: 'en' as const, labelKey: 'settings.languageEn' },
+];
 
 function Row({
   icon,
@@ -86,6 +94,7 @@ export function SettingsScreen({
 }) {
   const { data, updateSettings, importData, resetData } = useApp();
   const { mode, setMode, accent } = useTheme();
+  const { t } = useT();
   const [showTime, setShowTime] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hexInput, setHexInput] = useState(data.settings.accentColor ?? '');
@@ -198,7 +207,7 @@ export function SettingsScreen({
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <Text style={styles.title}>Настройки</Text>
+        <Text style={styles.title}>{t('settings.title')}</Text>
       </View>
 
       <ScrollView
@@ -281,6 +290,36 @@ export function SettingsScreen({
               ]}
             />
           </View>
+        </Card>
+
+        <SectionTitle>{t('settings.language')}</SectionTitle>
+        <Card style={styles.card}>
+          {LANGUAGE_OPTIONS.map((option, index) => {
+            const selected = (data.settings.language ?? 'system') === option.value;
+            return (
+              <View key={option.value}>
+                {index > 0 ? <Divider /> : null}
+                <Pressable
+                  onPress={() => updateSettings({ language: option.value })}
+                  style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}
+                >
+                  <View style={styles.row}>
+                    <View style={styles.rowIcon}>
+                      <Icon name="settings" size={15} color={colors.textDim} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowLabel} maxFontSizeMultiplier={1.2}>
+                        {t(option.labelKey)}
+                      </Text>
+                    </View>
+                    {selected ? (
+                      <Icon name="check" size={17} color={colors.primaryHi} />
+                    ) : null}
+                  </View>
+                </Pressable>
+              </View>
+            );
+          })}
         </Card>
 
         <SectionTitle>Цвет интерфейса</SectionTitle>
