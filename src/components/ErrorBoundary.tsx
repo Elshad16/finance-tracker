@@ -95,5 +95,5 @@ const styles = themedStyles((colors) => ({
     paddingVertical: 14,
     borderRadius: radius.md,
   },
-  buttonText: { color: colors.black, fontSize: font.body, fontWeight: '700' },
+  buttonText: { color: colors.onPrimary, fontSize: font.body, fontWeight: '700' },
 }));

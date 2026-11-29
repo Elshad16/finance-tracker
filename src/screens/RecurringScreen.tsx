@@ -235,7 +235,7 @@ function RecurringEditor({
           />
 
           <Text style={styles.label}>Категория</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
             <View style={styles.chips}>
               {categories.map((cat) => (
                 <Pressable
@@ -408,5 +408,5 @@ const styles = themedStyles((colors) => ({
   },
   dayActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   dayText: { color: colors.textDim, fontSize: 14, fontWeight: '600' },
-  dayTextActive: { color: colors.black },
+  dayTextActive: { color: colors.onPrimary },
 }));

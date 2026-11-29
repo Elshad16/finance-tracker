@@ -1,7 +1,17 @@
 import { themedStyles } from './src/theme';
+import { BlurView } from 'expo-blur';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddTransactionSheet } from './src/screens/AddTransactionSheet';
@@ -15,6 +25,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
 import { Icon, type IconName } from './src/components/Icon';
+import { withAlpha } from './src/lib/accent';
 import { currentMonthKey } from './src/lib/date';
 import { AppProvider, useApp } from './src/store/AppContext';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
@@ -96,28 +107,14 @@ function Shell() {
 
       <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <View style={styles.tabBar}>
-          {TABS.map((item) => {
-            const active = tab === item.key;
-            return (
-              <Pressable
-                key={item.key}
-                testID={`tab-${item.key}`}
-                onPress={() => setTab(item.key)}
-                style={({ pressed }) => [styles.tab, pressed && { opacity: 0.7 }]}
-              >
-                <View style={[styles.tabIconWrap, active && styles.tabIconWrapActive]}>
-                  <Icon
-                    name={item.icon}
-                    size={21}
-                    color={active ? colors.text : colors.textMuted}
-                  />
-                </View>
-                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {TABS.map((item) => (
+            <TabButton
+              key={item.key}
+              item={item}
+              active={tab === item.key}
+              onPress={() => setTab(item.key)}
+            />
+          ))}
         </View>
       </View>
 
@@ -166,6 +163,68 @@ export default function App() {
   );
 }
 
+/**
+ * Вкладка со «стеклянной» плашкой: размытие (BlurView), полупрозрачный акцент,
+ * тонкая светлая рамка. Плашка охватывает иконку и подпись и плавно появляется.
+ */
+function TabButton({
+  item,
+  active,
+  onPress,
+}: {
+  item: (typeof TABS)[number];
+  active: boolean;
+  onPress: () => void;
+}) {
+  const progress = useRef(new Animated.Value(active ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: active ? 1 : 0,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [active, progress]);
+
+  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] });
+
+  return (
+    <Pressable
+      testID={`tab-${item.key}`}
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      style={styles.tab}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.tabPill, { opacity: progress, transform: [{ scale }] }]}
+      >
+        <BlurView
+          intensity={28}
+          tint={colors.isDark ? 'dark' : 'light'}
+          experimentalBlurMethod={
+            Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : 'none'
+          }
+          style={styles.tabPillBlur}
+        />
+        <View style={styles.tabPillTint} />
+      </Animated.View>
+
+      <Icon name={item.icon} size={20} color={active ? colors.primaryHi : colors.textMuted} />
+      <Text
+        style={[styles.tabLabel, active && styles.tabLabelActive]}
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        maxFontSizeMultiplier={1.2}
+      >
+        {item.label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = themedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
   loading: {
@@ -196,19 +255,42 @@ const styles = themedStyles((colors) => ({
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 2 },
-  tabIconWrap: {
-    width: 62,
-    height: 32,
-    borderRadius: radius.sm,
+  tab: {
+    flex: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 5,
   },
-  tabIconWrapActive: {
-    backgroundColor: colors.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(17,17,20,0.07)',
+  tabPill: {
+    position: 'absolute',
+    top: 2,
+    bottom: 2,
+    left: 2,
+    right: 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.isDark ? 'rgba(255,255,255,0.22)' : 'rgba(17,17,20,0.10)',
+  },
+  tabPillBlur: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  tabPillTint: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: withAlpha(colors.primary, colors.isDark ? 0.2 : 0.12),
   },
   tabLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '600' },
-  tabLabelActive: { color: colors.text, fontWeight: '700' },
+  tabLabelActive: { color: colors.primaryHi, fontWeight: '700' },
   overlay: {
     position: 'absolute',
     top: 0,

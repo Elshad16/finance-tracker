@@ -11,11 +11,13 @@ import React, {
 import { AppState } from 'react-native';
 
 import { openRepository, type TxRepository } from '../db';
+import { normalizeHex } from '../lib/accent';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
 import { roundMoney } from '../lib/money';
 import { isRatesStale, mergeRates, fetchRates } from '../lib/rates';
 import { applyRecurring } from '../lib/recurring';
+import { useTheme } from '../theme/ThemeContext';
 import type {
   AppData,
   Category,
@@ -76,6 +78,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const { setAccent } = useTheme();
   const [data, setData] = useState<AppData>(() => makeInitialData());
   const [ready, setReady] = useState(false);
   const [backend, setBackend] = useState<'sqlite' | 'memory' | null>(null);
@@ -91,6 +94,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
+
+  // Акцент из настроек сразу применяется к палитре (без перезапуска).
+  useEffect(() => {
+    setAccent(data.settings.accentColor ? normalizeHex(data.settings.accentColor) : null);
+  }, [data.settings.accentColor, setAccent]);
 
   useEffect(() => {
     if (!notice) return;

@@ -19,6 +19,8 @@ export interface Palette {
   primary: string;
   primaryHi: string;
   primarySoft: string;
+  /** Читаемый цвет текста/иконок на фоне primary. */
+  onPrimary: string;
   accent: string;
   warning: string;
   danger: string;
@@ -59,6 +61,7 @@ export const lightPalette: Palette = {
   primary: '#111114',
   primaryHi: '#2C2C31',
   primarySoft: '#F1F1F4',
+  onPrimary: '#FFFFFF',
   accent: '#3B82F6',
   warning: '#B45309',
   danger: '#DC2626',
@@ -97,6 +100,7 @@ export const darkPalette: Palette = {
   primary: '#F5F6F8',
   primaryHi: '#FFFFFF',
   primarySoft: '#23252A',
+  onPrimary: '#000000',
   accent: '#60A5FA',
   warning: '#FBBF24',
   danger: '#EF4444',

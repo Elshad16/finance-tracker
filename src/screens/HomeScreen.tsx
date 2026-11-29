@@ -228,7 +228,7 @@ export function HomeScreen({
                               ? colors.expense
                               : item.warning
                                 ? colors.warning
-                                : colors.income,
+                                : colors.primary,
                           },
                         ]}
                       />

@@ -26,6 +26,8 @@ export interface Settings {
   baseCurrency: string;
   /** Валюта, в которой показывается карта баланса на главной. По умолчанию — базовая. */
   displayCurrency?: string;
+  /** Свой акцентный цвет интерфейса в формате #RRGGBB. */
+  accentColor?: string;
   currencies: CurrencyDef[];
   reminder: ReminderSettings;
   /** ISO-время последнего успешного обновления курсов из интернета. */

@@ -11,6 +11,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { readableTextColor } from '../lib/accent';
 import { colors, font, radius, spacing } from '../theme';
 
 export function Card({
@@ -63,10 +64,10 @@ export function Button({
             ? colors.expense
             : colors.surfaceAlt;
   const fg =
-    variant === 'primary' || variant === 'danger' || variant === 'income'
-      ? colors.black
-      : variant === 'expense'
-        ? colors.white
+    variant === 'primary'
+      ? colors.onPrimary
+      : variant === 'danger' || variant === 'income' || variant === 'expense'
+        ? readableTextColor(bg)
         : colors.text;
   return (
     <Pressable
@@ -81,7 +82,12 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={fg} size="small" />
       ) : (
-        <Text style={[styles.buttonText, { color: fg }, textStyle]} numberOfLines={1}>
+        <Text
+          style={[styles.buttonText, { color: fg }, textStyle]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          maxFontSizeMultiplier={1.2}
+        >
           {title}
         </Text>
       )}
@@ -112,9 +118,11 @@ export function Chip({
       <Text
         style={[
           styles.chipText,
-          active && { color: colors.black, fontWeight: '700' },
+          active && { color: readableTextColor(color), fontWeight: '700' },
         ]}
         numberOfLines={1}
+        ellipsizeMode="tail"
+        maxFontSizeMultiplier={1.2}
       >
         {label}
       </Text>
@@ -133,7 +141,9 @@ export function SectionTitle({
 }) {
   return (
     <View style={styles.sectionRow}>
-      <Text style={styles.sectionTitle}>{children}</Text>
+      <Text style={styles.sectionTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+        {children}
+      </Text>
       {action && onAction ? (
         <Pressable onPress={onAction} hitSlop={8}>
           <Text style={styles.sectionAction}>{action}</Text>
@@ -190,8 +200,10 @@ export function Segmented({
             <Text
               style={[
                 styles.segmentText,
-                active && { color: colors.black, fontWeight: '700' },
+                active && { color: readableTextColor(bg), fontWeight: '700' },
               ]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.2}
             >
               {opt.label}
             </Text>
@@ -254,17 +266,20 @@ const styles = themedStyles((colors) => ({
     fontWeight: '700',
   },
   chip: {
+    height: 36,
     paddingHorizontal: spacing.md,
-    paddingVertical: 7,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipText: {
     color: colors.textDim,
     fontSize: 13,
     fontWeight: '600',
+    textAlign: 'center',
   },
   sectionRow: {
     flexDirection: 'row',

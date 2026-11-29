@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { MonthSwitcher } from '../components/MonthSwitcher';
+import { Icon } from '../components/Icon';
 import { TxRow } from '../components/TxRow';
 import { Chip, EmptyState } from '../components/ui';
 import { formatDayHeader } from '../lib/date';
@@ -97,7 +98,7 @@ export function TransactionsScreen({
       </View>
 
       <View style={styles.searchRow}>
-        <Text style={styles.searchIcon}>🔍</Text>
+        <Icon name="search" size={17} color={colors.textMuted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -106,16 +107,22 @@ export function TransactionsScreen({
           style={styles.searchInput}
           autoCorrect={false}
           returnKeyType="search"
+          numberOfLines={1}
         />
         {query.length > 0 ? (
-          <Pressable onPress={() => setQuery('')} hitSlop={8}>
-            <Text style={styles.clear}>✕</Text>
+          <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Очистить поиск">
+            <Icon name="close" size={16} color={colors.textMuted} />
           </Pressable>
         ) : null}
       </View>
 
       <View style={styles.filtersRow}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filtersScroll}
+          contentContainerStyle={styles.filters}
+        >
           <Chip label="Все" active={filter === 'all'} onPress={() => setFilter('all')} />
           <Chip
             label="Доходы"
@@ -138,6 +145,7 @@ export function TransactionsScreen({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.catScrollWrap}
           contentContainerStyle={styles.catScroll}
         >
           <Chip
@@ -264,15 +272,20 @@ const styles = themedStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.borderSoft,
   },
-  searchIcon: { fontSize: 14 },
-  searchInput: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 0 },
-  clear: { color: colors.textMuted, fontSize: 15, paddingHorizontal: 4 },
+  searchInput: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 15,
+    paddingVertical: 0,
+    minWidth: 0,
+  },
   filtersRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingTop: spacing.md,
     paddingRight: spacing.lg,
   },
+  filtersScroll: { flexGrow: 0 },
   filters: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -280,7 +293,10 @@ const styles = themedStyles((colors) => ({
     paddingHorizontal: spacing.lg,
   },
   count: { color: colors.textMuted, fontSize: 12, minWidth: 26, textAlign: 'right' },
+  catScrollWrap: { flexGrow: 0 },
   catScroll: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -307,7 +323,12 @@ const styles = themedStyles((colors) => ({
     textTransform: 'uppercase',
     marginBottom: spacing.md,
   },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
   summaryLabel: { color: colors.textMuted, fontSize: 12 },
   summaryValue: { fontSize: 15, fontWeight: '700', marginTop: 4 },
   group: { marginBottom: spacing.lg },

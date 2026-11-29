@@ -127,7 +127,7 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
                               ? colors.expense
                               : ratio >= 0.8
                                 ? colors.warning
-                                : colors.income,
+                                : colors.primary,
                           },
                         ]}
                       />

@@ -59,7 +59,7 @@ export function DonutChart({
           cx={cx}
           cy={cy}
           r={r}
-          stroke={colors.surfaceAlt}
+          stroke={colors.primarySoft}
           strokeWidth={strokeWidth}
           fill="none"
         />

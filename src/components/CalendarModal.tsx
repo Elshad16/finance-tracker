@@ -102,7 +102,7 @@ export function CalendarModal({
                 <Text
                   style={[
                     styles.cellText,
-                    selected && { color: colors.black, fontWeight: '700' },
+                    selected && { color: colors.onPrimary, fontWeight: '700' },
                     isToday && !selected && { color: colors.primaryHi },
                     disabled && { color: colors.textMuted, opacity: 0.35 },
                   ]}

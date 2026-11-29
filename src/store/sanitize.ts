@@ -1,3 +1,4 @@
+import { normalizeHex } from '../lib/accent';
 import { makeInitialData } from '../lib/defaults';
 import type { AppData, Category, RecurringRule, Settings, Transaction } from '../types';
 
@@ -37,6 +38,10 @@ export function sanitizeSettings(raw: unknown, fallback: Settings): Settings {
         : fallback.currencies,
     displayCurrency:
       typeof obj.displayCurrency === 'string' ? obj.displayCurrency : undefined,
+    accentColor:
+      typeof obj.accentColor === 'string' && normalizeHex(obj.accentColor)
+        ? (normalizeHex(obj.accentColor) as string)
+        : undefined,
   };
 }
 

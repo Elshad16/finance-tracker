@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { normalizeHex, withAccent } from '../lib/accent';
 import { setPalette } from '../theme';
 import { paletteForMode, type Palette, type ThemeMode } from './palettes';
 
@@ -17,7 +18,10 @@ const STORAGE_KEY = 'finance-theme/v1';
 interface ThemeContextValue {
   mode: ThemeMode;
   palette: Palette;
+  /** Выбранный пользователем акцент (null — цвет по умолчанию). */
+  accent: string | null;
   setMode: (mode: ThemeMode) => void;
+  setAccent: (hex: string | null) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -25,8 +29,12 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>('light');
+  const [accent, setAccentState] = useState<string | null>(null);
 
-  const palette = useMemo(() => paletteForMode(mode, systemScheme), [mode, systemScheme]);
+  const palette = useMemo(
+    () => withAccent(paletteForMode(mode, systemScheme), accent),
+    [mode, systemScheme, accent],
+  );
 
   // Применяем палитру до отрисовки детей: стили и цвета читают её синхронно.
   setPalette(palette);
@@ -51,9 +59,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined);
   }, []);
 
+  const setAccent = useCallback((hex: string | null) => {
+    setAccentState(hex ? normalizeHex(hex) : null);
+  }, []);
+
   const value = useMemo<ThemeContextValue>(
-    () => ({ mode, palette, setMode }),
-    [mode, palette, setMode],
+    () => ({ mode, palette, accent, setMode, setAccent }),
+    [mode, palette, accent, setMode, setAccent],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

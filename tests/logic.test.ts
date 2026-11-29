@@ -33,6 +33,16 @@ import {
 import { applyRecurring } from '../src/lib/recurring';
 import { isRatesStale, mergeRates } from '../src/lib/rates';
 import { sanitizeAppData } from '../src/store/sanitize';
+import {
+  ACCENT_PRESETS,
+  deriveAccent,
+  isValidHex,
+  normalizeHex,
+  readableTextColor,
+  relativeLuminance,
+  withAccent,
+} from '../src/lib/accent';
+import { darkPalette, lightPalette } from '../src/theme/palettes';
 import type { Category, CurrencyDef, RecurringRule, Transaction } from '../src/types';
 
 const cats = defaultCategories();
@@ -360,6 +370,76 @@ describe('импорт и проверка данных', () => {
     const result = sanitizeAppData('не бэкап');
     expect(result.data.transactions).toHaveLength(0);
     expect(result.data.categories.length).toBeGreaterThan(0);
+  });
+});
+
+describe('акцентный цвет', () => {
+  it('нормализует HEX', () => {
+    expect(normalizeHex('#abc')).toBe('#AABBCC');
+    expect(normalizeHex('abc')).toBe('#AABBCC');
+    expect(normalizeHex('#4F46E5')).toBe('#4F46E5');
+    expect(normalizeHex('#12345')).toBeNull();
+    expect(normalizeHex('зелёный')).toBeNull();
+  });
+
+  it('проверяет корректность цвета', () => {
+    expect(isValidHex('#0EA5E9')).toBe(true);
+    expect(isValidHex('#0EA5E')).toBe(false);
+    expect(isValidHex('')).toBe(false);
+  });
+
+  it('выбирает читаемый цвет текста', () => {
+    expect(readableTextColor('#111114')).toBe('#FFFFFF');
+    expect(readableTextColor('#FFD400')).toBe('#000000');
+    expect(readableTextColor('#4F46E5')).toBe('#FFFFFF');
+  });
+
+  it('строит производные цвета для светлой и тёмной темы', () => {
+    const light = deriveAccent('#4F46E5', false)!;
+    const dark = deriveAccent('#4F46E5', true)!;
+
+    expect(light.primary).toBe('#4F46E5');
+    expect(dark.primary).toBe('#4F46E5');
+    expect(light.onPrimary).toBe('#FFFFFF');
+
+    // В светлой теме подпись темнее акцента, в тёмной — светлее.
+    expect(relativeLuminance(light.primaryHi)).toBeLessThan(
+      relativeLuminance(light.primary),
+    );
+    expect(relativeLuminance(dark.primaryHi)).toBeGreaterThan(
+      relativeLuminance(dark.primary),
+    );
+
+    // Мягкий фон ближе к фону темы, а не к акценту.
+    expect(relativeLuminance(light.primarySoft)).toBeGreaterThan(0.75);
+    expect(relativeLuminance(dark.primarySoft)).toBeLessThan(0.1);
+  });
+
+  it('возвращает null для некорректного цвета', () => {
+    expect(deriveAccent('не цвет', false)).toBeNull();
+  });
+
+  it('подставляет акцент в палитру, не трогая доходы и расходы', () => {
+    const themed = withAccent(lightPalette, '#4F46E5');
+    expect(themed.primary).toBe('#4F46E5');
+    expect(themed.accent).toBe('#4F46E5');
+    expect(themed.onPrimary).toBe('#FFFFFF');
+    expect(themed.income).toBe(lightPalette.income);
+    expect(themed.expense).toBe(lightPalette.expense);
+    expect(themed.primarySoft).not.toBe(lightPalette.primarySoft);
+  });
+
+  it('оставляет палитру прежней при пустом или битом акценте', () => {
+    expect(withAccent(lightPalette, null)).toBe(lightPalette);
+    expect(withAccent(lightPalette, '')).toBe(lightPalette);
+    expect(withAccent(darkPalette, 'нет')).toBe(darkPalette);
+  });
+
+  it('все готовые цвета валидны', () => {
+    for (const preset of ACCENT_PRESETS) {
+      expect(isValidHex(preset)).toBe(true);
+      expect(deriveAccent(preset, false)).not.toBeNull();
+    }
   });
 });
 

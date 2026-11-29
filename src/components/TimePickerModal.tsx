@@ -132,7 +132,7 @@ const styles = themedStyles((colors) => ({
   },
   valueActive: { backgroundColor: colors.primary },
   valueText: { color: colors.textDim, fontSize: 16 },
-  valueTextActive: { color: colors.black, fontWeight: '700' },
+  valueTextActive: { color: colors.onPrimary, fontWeight: '700' },
   footer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -147,5 +147,5 @@ const styles = themedStyles((colors) => ({
     borderRadius: radius.md,
     backgroundColor: colors.primary,
   },
-  okText: { color: colors.black, fontSize: 15, fontWeight: '700' },
+  okText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
 }));

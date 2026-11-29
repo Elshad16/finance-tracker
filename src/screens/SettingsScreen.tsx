@@ -7,11 +7,19 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 
+import { Icon } from '../components/Icon';
 import { TimePickerModal } from '../components/TimePickerModal';
 import { Card, Divider, SectionTitle, Segmented } from '../components/ui';
+import {
+  ACCENT_PRESETS,
+  isValidHex,
+  normalizeHex,
+  readableTextColor,
+} from '../lib/accent';
 import { exportBackup, pickBackupFile } from '../lib/backup';
 import { cancelReminders, scheduleDailyReminder } from '../lib/notifications';
 import { baseCurrencyOf } from '../lib/selectors';
@@ -41,7 +49,13 @@ function Row({
         <Text style={styles.rowIconText}>{icon}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.rowLabel, danger && { color: colors.expense }]}>{label}</Text>
+        <Text
+          style={[styles.rowLabel, danger && { color: colors.expense }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.2}
+        >
+          {label}
+        </Text>
       </View>
       {value ? (
         <Text style={styles.rowValue} numberOfLines={1}>
@@ -71,9 +85,21 @@ export function SettingsScreen({
   onOpenRecurring: () => void;
 }) {
   const { data, updateSettings, importData, resetData } = useApp();
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, accent } = useTheme();
   const [showTime, setShowTime] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [hexInput, setHexInput] = useState(data.settings.accentColor ?? '');
+  const hexValid = hexInput.trim().length === 0 || isValidHex(hexInput);
+
+  const applyCustomAccent = () => {
+    const normalized = normalizeHex(hexInput);
+    if (!normalized) {
+      Alert.alert('Неверный цвет', 'Введите HEX-цвет, например #4F46E5.');
+      return;
+    }
+    updateSettings({ accentColor: normalized });
+    setHexInput(normalized);
+  };
   const base = baseCurrencyOf(data.settings);
   const { reminder } = data.settings;
 
@@ -257,6 +283,72 @@ export function SettingsScreen({
           </View>
         </Card>
 
+        <SectionTitle>Цвет интерфейса</SectionTitle>
+        <Card style={styles.card}>
+          <View style={styles.accentBlock}>
+            <View style={styles.accentRow}>
+              {ACCENT_PRESETS.map((hex) => {
+                const selected =
+                  (data.settings.accentColor ?? '').toUpperCase() === hex.toUpperCase();
+                return (
+                  <Pressable
+                    key={hex}
+                    onPress={() => updateSettings({ accentColor: hex })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Цвет ${hex}`}
+                    style={[
+                      styles.accentDot,
+                      { backgroundColor: hex },
+                      selected && styles.accentDotActive,
+                    ]}
+                  >
+                    {selected ? (
+                      <Icon name="check" size={15} color={readableTextColor(hex)} />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.hexRow}>
+              <TextInput
+                value={hexInput}
+                onChangeText={setHexInput}
+                placeholder="#4F46E5"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={7}
+                style={[styles.hexInput, !hexValid && styles.hexInputError]}
+              />
+              <Pressable
+                onPress={applyCustomAccent}
+                style={({ pressed }) => [styles.hexButton, pressed && { opacity: 0.8 }]}
+              >
+                <Text style={styles.hexButtonText}>Применить</Text>
+              </Pressable>
+            </View>
+            {!hexValid ? (
+              <Text style={styles.hexError}>Формат: #RGB или #RRGGBB</Text>
+            ) : null}
+
+            <View style={styles.accentFooter}>
+              <Text style={styles.accentHint} numberOfLines={1}>
+                {accent ? `Свой цвет: ${accent}` : 'По умолчанию'}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  updateSettings({ accentColor: undefined });
+                  setHexInput('');
+                }}
+                hitSlop={8}
+              >
+                <Text style={styles.accentReset}>Сбросить</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Card>
+
         <SectionTitle>Данные</SectionTitle>
         <Card style={styles.card}>
           <Row
@@ -334,6 +426,55 @@ const styles = themedStyles((colors) => ({
   rowValue: { color: colors.textMuted, fontSize: 13, maxWidth: 130 },
   chevron: { color: colors.textMuted, fontSize: 20, marginLeft: 4 },
   themeRow: { paddingVertical: 12 },
+  accentBlock: { paddingVertical: 12 },
+  accentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  accentDot: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  accentDotActive: { borderWidth: 2.5, borderColor: colors.text },
+  hexRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  hexInput: {
+    flex: 1,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+    color: colors.text,
+    paddingHorizontal: spacing.md,
+    fontSize: 15,
+  },
+  hexInputError: { borderColor: colors.danger },
+  hexButton: {
+    height: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hexButtonText: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
+  hexError: { color: colors.danger, fontSize: 11, marginTop: 6 },
+  accentFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  accentHint: { color: colors.textMuted, fontSize: 11, flexShrink: 1 },
+  accentReset: { color: colors.primaryHi, fontSize: 12, fontWeight: '700' },
   about: { marginTop: spacing.xl, paddingHorizontal: 4 },
   aboutTitle: { color: colors.textDim, fontSize: 13, fontWeight: '700' },
   aboutText: {
