@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { Button, EmptyState } from '../components/ui';
 import { currentMonthKey } from '../lib/date';
@@ -24,6 +25,7 @@ import type { Category } from '../types';
 
 export function BudgetsScreen({ onClose }: { onClose: () => void }) {
   const { data, setBudget } = useApp();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<Category | null>(null);
   const [value, setValue] = useState('');
@@ -59,10 +61,13 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
 
   const remove = () => {
     if (!editing) return;
-    Alert.alert('Убрать лимит?', `Категория «${editing.name}» останется без ограничения.`, [
-      { text: 'Отмена', style: 'cancel' },
-      {
-        text: 'Убрать',
+    Alert.alert(
+      t('budgets.removeTitle'),
+      t('budgets.removeText', { name: categoryName(editing) }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('budgets.removeConfirm'),
         style: 'destructive',
         onPress: () => {
           setBudget(editing.id, 0);
@@ -76,9 +81,9 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
     <View style={styles.root}>
       <View style={styles.header}>
         <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ Назад</Text>
+          <Text style={styles.back}>‹ {t('common.back')}</Text>
         </Pressable>
-        <Text style={styles.title}>Бюджеты</Text>
+        <Text style={styles.title}>{t('budgets.title')}</Text>
         <View style={styles.headerBtn} />
       </View>
 
@@ -89,10 +94,7 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.hint}>
-          Лимит на месяц в {base.code}. Прогресс считается по текущему месяцу и
-          обновляется автоматически.
-        </Text>
+        <Text style={styles.hint}>{t('budgets.hint', { code: base.code })}</Text>
 
         {expenseCategories.map((category) => {
           const item = byCategory(category.id);
@@ -112,8 +114,11 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
                   <Text style={styles.name}>{categoryName(category)}</Text>
                   <Text style={styles.amount}>
                     {limit > 0
-                      ? `${formatMoney(spent, base)} из ${formatMoney(limit, base)}`
-                      : 'без лимита'}
+                      ? t('budgets.of', {
+                          spent: formatMoney(spent, base),
+                          limit: formatMoney(limit, base),
+                        })
+                      : t('budgets.noLimit')}
                   </Text>
                 </View>
                 {limit > 0 ? (
@@ -135,8 +140,8 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
                     </View>
                     <Text style={[styles.meta, over && { color: colors.expense }]}>
                       {over
-                        ? `перерасход на ${formatMoney(spent - limit, base)}`
-                        : `осталось ${formatMoney(limit - spent, base)}`}
+                        ? t('budgets.over', { amount: formatMoney(spent - limit, base) })
+                        : t('budgets.left', { amount: formatMoney(limit - spent, base) })}
                     </Text>
                   </>
                 ) : null}
@@ -146,7 +151,7 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
         })}
 
         {expenseCategories.length === 0 ? (
-          <EmptyState icon="🗂" title="Нет категорий расходов" />
+          <EmptyState icon="🗂" title={t('budgets.empty')} />
         ) : null}
       </ScrollView>
 
@@ -160,7 +165,9 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
         <Pressable style={styles.backdrop} onPress={() => setEditing(null)}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.sheetTitle}>{editing?.name}</Text>
-            <Text style={styles.sheetHint}>Лимит на месяц, {base.code}</Text>
+            <Text style={styles.sheetHint}>
+              {t('budgets.monthLimit', { code: base.code })}
+            </Text>
             <TextInput
               value={value}
               onChangeText={setValue}
@@ -175,10 +182,14 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
                 {formatNumber(parseAmountInput(value), 0)} {base.symbol}
               </Text>
             ) : null}
-            <Button title="Сохранить лимит" onPress={save} style={{ marginTop: spacing.lg }} />
+            <Button
+              title={t('budgets.saveLimit')}
+              onPress={save}
+              style={{ marginTop: spacing.lg }}
+            />
             {data.budgets[editing?.id ?? ''] > 0 ? (
               <Button
-                title="Убрать лимит"
+                title={t('budgets.removeLimit')}
                 variant="ghost"
                 onPress={remove}
                 textStyle={{ color: colors.expense }}
