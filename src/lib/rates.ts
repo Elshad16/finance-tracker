@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { CurrencyDef } from '../types';
 
 export interface RatesSnapshot {
@@ -51,11 +52,12 @@ export function mergeRates(
 }
 
 export function formatRatesUpdatedAt(value: string | undefined): string {
-  if (!value) return 'ни разу не обновлялись';
+  if (!value) return t('rates.never');
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'ни разу не обновлялись';
+  if (Number.isNaN(date.getTime())) return t('rates.never');
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} в ${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
+  return t('rates.format', {
+    date: `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+  });
 }

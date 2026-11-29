@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, font, radius, spacing } from '../theme';
+import { t } from '../i18n';
 
 interface Props {
   children: React.ReactNode;
@@ -36,17 +37,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
     return (
       <View style={styles.root}>
         <Text style={styles.icon}>😵</Text>
-        <Text style={styles.title}>Что-то пошло не так</Text>
-        <Text style={styles.text}>
-          Приложение столкнулось с ошибкой, но ваши записи сохранены на устройстве.
-        </Text>
+        <Text style={styles.title}>{t('errors.title')}</Text>
+        <Text style={styles.text}>{t('errors.text')}</Text>
         <ScrollView style={styles.errorBox} contentContainerStyle={{ padding: spacing.md }}>
           <Text style={styles.errorText} selectable>
             {error.message || String(error)}
           </Text>
         </ScrollView>
         <Pressable onPress={this.reset} style={styles.button}>
-          <Text style={styles.buttonText}>Продолжить работу</Text>
+          <Text style={styles.buttonText}>{t('errors.retry')}</Text>
         </Pressable>
       </View>
     );

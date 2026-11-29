@@ -243,6 +243,40 @@ export const en: Dictionary = {
     categories: 'category|categories|categories',
     operationsShort: 'operation|operations|operations',
   },
+
+  currencies: {
+    KZT: 'Kazakhstani tenge',
+    USD: 'US Dollar',
+    EUR: 'Euro',
+    RUB: 'Russian ruble',
+    CNY: 'Chinese yuan',
+    TRY: 'Turkish lira',
+    UZS: 'Uzbek sum',
+    KGS: 'Kyrgyz som',
+    GBP: 'British pound',
+    AED: 'UAE dirham',
+  },
+  picker: {
+    title: 'Transaction currency',
+    search: 'Search: USD, euro, ₸…',
+    empty: 'Nothing found',
+    isBase: '· base',
+  },
+  dialogs: {
+    today: 'Today',
+    timeTitle: 'Reminder time',
+    hours: 'Hours',
+    minutes: 'Minutes',
+    done: 'Done',
+  },
+  errors: {
+    title: 'Something went wrong',
+    text: 'The app ran into an error, but your records are saved on the device.',
+    retry: 'Continue',
+  },
+  tx: { rateNote: 'at rate {{rate}}' },
+  rates: { never: 'never updated', format: '{{date}} at {{time}}' },
+
   categories: {
     food: 'Groceries',
     cafe: 'Cafes & restaurants',

@@ -12,6 +12,7 @@ import {
   weekdayMinis,
 } from '../lib/date';
 import { colors, radius, spacing } from '../theme';
+import { t } from '../i18n';
 
 function monthKeyAdd(key: string, delta: number): string {
   const [y, m] = key.split('-').map(Number);
@@ -117,7 +118,7 @@ export function CalendarModal({
         <View style={styles.footer}>
           <Text style={styles.selectedLabel}>{formatDateLong(value)}</Text>
           <Pressable onPress={() => select(today)} style={styles.todayBtn}>
-            <Text style={styles.todayText}>Сегодня</Text>
+            <Text style={styles.todayText}>{t('dialogs.today')}</Text>
           </Pressable>
         </View>
       </Pressable>

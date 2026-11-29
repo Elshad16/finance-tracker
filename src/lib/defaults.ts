@@ -3,16 +3,16 @@ import { categoryPalette } from '../theme/tokens';
 
 /** Базовые валюты «из коробки». Курс — сколько KZT стоит 1 единица валюты. */
 export const DEFAULT_CURRENCIES: CurrencyDef[] = [
-  { code: 'KZT', symbol: '₸', name: 'Казахстанский тенге', rate: 1 },
-  { code: 'USD', symbol: '$', name: 'Доллар США', rate: 540 },
-  { code: 'EUR', symbol: '€', name: 'Евро', rate: 585 },
-  { code: 'RUB', symbol: '₽', name: 'Российский рубль', rate: 6.7 },
-  { code: 'CNY', symbol: '¥', name: 'Китайский юань', rate: 76 },
-  { code: 'TRY', symbol: '₺', name: 'Турецкая лира', rate: 13 },
-  { code: 'UZS', symbol: 'soʻm', name: 'Узбекский сум', rate: 0.044 },
-  { code: 'KGS', symbol: 'с', name: 'Киргизский сом', rate: 6.2 },
-  { code: 'GBP', symbol: '£', name: 'Фунт стерлингов', rate: 680 },
-  { code: 'AED', symbol: 'د.إ', name: 'Дирхам ОАЭ', rate: 147 },
+  { code: 'KZT', symbol: '₸', name: 'Казахстанский тенге', nameKey: 'currencies.KZT', rate: 1 },
+  { code: 'USD', symbol: '$', name: 'Доллар США', nameKey: 'currencies.USD', rate: 540 },
+  { code: 'EUR', symbol: '€', name: 'Евро', nameKey: 'currencies.EUR', rate: 585 },
+  { code: 'RUB', symbol: '₽', name: 'Российский рубль', nameKey: 'currencies.RUB', rate: 6.7 },
+  { code: 'CNY', symbol: '¥', name: 'Китайский юань', nameKey: 'currencies.CNY', rate: 76 },
+  { code: 'TRY', symbol: '₺', name: 'Турецкая лира', nameKey: 'currencies.TRY', rate: 13 },
+  { code: 'UZS', symbol: 'soʻm', name: 'Узбекский сум', nameKey: 'currencies.UZS', rate: 0.044 },
+  { code: 'KGS', symbol: 'с', name: 'Киргизский сом', nameKey: 'currencies.KGS', rate: 6.2 },
+  { code: 'GBP', symbol: '£', name: 'Фунт стерлингов', nameKey: 'currencies.GBP', rate: 680 },
+  { code: 'AED', symbol: 'د.إ', name: 'Дирхам ОАЭ', nameKey: 'currencies.AED', rate: 147 },
 ];
 
 /** Каталог для добавления новой валюты вручную. */

@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 
 import { formatNumber } from '../lib/money';
+import { useT } from '../i18n';
+import { currencyName } from '../i18n/labels';
 import type { CurrencyDef } from '../types';
 import { colors, radius, spacing } from '../theme';
 
@@ -33,6 +35,7 @@ export function CurrencyPickerModal({
   inline?: boolean;
 }) {
   const [query, setQuery] = useState('');
+  const { t } = useT();
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -49,11 +52,11 @@ export function CurrencyPickerModal({
     <Pressable style={styles.backdrop} onPress={onClose}>
       <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
         <View style={styles.handle} />
-        <Text style={styles.title}>Валюта операции</Text>
+        <Text style={styles.title}>{t('picker.title')}</Text>
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Поиск: USD, евро, ₸…"
+          placeholder={t('picker.search')}
           placeholderTextColor={colors.textMuted}
           style={styles.search}
           autoCorrect={false}
@@ -84,10 +87,10 @@ export function CurrencyPickerModal({
                 <View style={{ flex: 1 }}>
                   <Text style={styles.code}>
                     {item.code}
-                    {isBase ? '  · базовая' : ''}
+                    {isBase ? `  ${t('picker.isBase')}` : ''}
                   </Text>
                   <Text style={styles.name} numberOfLines={1}>
-                    {item.name}
+                    {currencyName(item)}
                   </Text>
                 </View>
                 <Text style={styles.rate}>
@@ -96,7 +99,7 @@ export function CurrencyPickerModal({
               </Pressable>
             );
           }}
-          ListEmptyComponent={<Text style={styles.empty}>Ничего не найдено</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{t('picker.empty')}</Text>}
         />
       </Pressable>
     </Pressable>

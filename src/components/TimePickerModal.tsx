@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing } from '../theme';
+import { t } from '../i18n';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
@@ -40,11 +41,11 @@ export function TimePickerModal({
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <Text style={styles.title}>Время напоминания</Text>
+          <Text style={styles.title}>{t('dialogs.timeTitle')}</Text>
 
           <View style={styles.columns}>
             <View style={styles.col}>
-              <Text style={styles.colLabel}>Часы</Text>
+              <Text style={styles.colLabel}>{t('dialogs.hours')}</Text>
               <ScrollView style={{ height: 190 }} showsVerticalScrollIndicator={false}>
                 {HOURS.map((v) => (
                   <Pressable
@@ -60,7 +61,7 @@ export function TimePickerModal({
               </ScrollView>
             </View>
             <View style={styles.col}>
-              <Text style={styles.colLabel}>Минуты</Text>
+              <Text style={styles.colLabel}>{t('dialogs.minutes')}</Text>
               <ScrollView style={{ height: 190 }} showsVerticalScrollIndicator={false}>
                 {MINUTES.map((v) => (
                   <Pressable
@@ -79,7 +80,7 @@ export function TimePickerModal({
 
           <View style={styles.footer}>
             <Pressable onPress={onClose} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Отмена</Text>
+              <Text style={styles.cancelText}>{t('common.cancel')}</Text>
             </Pressable>
             <Pressable
               onPress={() => {
@@ -88,7 +89,7 @@ export function TimePickerModal({
               }}
               style={styles.okBtn}
             >
-              <Text style={styles.okText}>Готово</Text>
+              <Text style={styles.okText}>{t('dialogs.done')}</Text>
             </Pressable>
           </View>
         </Pressable>

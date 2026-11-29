@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baseCurrencyOf, categoryOf } from '../lib/selectors';
 import { categoryName } from '../i18n/labels';
+import { t } from '../i18n';
 import { formatDateShort } from '../lib/date';
 import { formatMoney } from '../lib/money';
 import type { Category, Settings, Transaction } from '../types';
@@ -54,7 +55,10 @@ export function TxRow({
     tx.note.trim().length > 0
       ? tx.note
       : foreign
-        ? `${formatMoney(tx.amount, { symbol: symbolOf(settings, tx.currency) })} по курсу ${tx.rate}`
+        ? `${formatMoney(tx.amount, { symbol: symbolOf(settings, tx.currency) })} ${t(
+            'tx.rateNote',
+            { rate: tx.rate },
+          )}`
         : formatDateShort(tx.date);
 
   return (
