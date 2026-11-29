@@ -94,7 +94,7 @@ export function SettingsScreen({
 }) {
   const { data, updateSettings, importData, resetData } = useApp();
   const { mode, setMode, accent } = useTheme();
-  const { t } = useT();
+  const { t, p } = useT();
   const [showTime, setShowTime] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hexInput, setHexInput] = useState(data.settings.accentColor ?? '');
@@ -103,7 +103,7 @@ export function SettingsScreen({
   const applyCustomAccent = () => {
     const normalized = normalizeHex(hexInput);
     if (!normalized) {
-      Alert.alert('Неверный цвет', 'Введите HEX-цвет, например #4F46E5.');
+      Alert.alert(t('settings.invalidColorTitle'), t('settings.invalidColorText'));
       return;
     }
     updateSettings({ accentColor: normalized });
@@ -125,21 +125,15 @@ export function SettingsScreen({
         return;
       }
       if (result.reason === 'permission') {
-        Alert.alert(
-          'Нет разрешения',
-          'Разрешите уведомления для приложения в настройках Android, чтобы получать напоминания.',
-        );
+        Alert.alert(t('settings.noPermissionTitle'), t('settings.noPermissionText'));
         return;
       }
       // Expo Go на Android не умеет системные уведомления — включаем
       // напоминание внутри приложения, чтобы функция не выглядела сломанной.
       updateSettings({ reminder: { ...reminder, enabled: true } });
-      Alert.alert(
-        'Системные уведомления недоступны',
-        'Expo Go на Android не поддерживает каналы уведомлений. Напоминание включено: при открытии приложения покажем подсказку, если за день ещё нет расходов.\n\nВ установленной сборке приложения будут настоящие уведомления.',
-      );
+      Alert.alert(t('settings.unsupportedTitle'), t('settings.unsupportedText'));
     } catch (err) {
-      Alert.alert('Не удалось включить напоминание', String(err));
+      Alert.alert(t('settings.enableFailed'), String(err));
     }
   };
 
@@ -155,7 +149,7 @@ export function SettingsScreen({
       setBusy(true);
       await exportBackup(data);
     } catch (err) {
-      Alert.alert('Не удалось экспортировать', String(err));
+      Alert.alert(t('settings.exportFailed'), String(err));
     } finally {
       setBusy(false);
     }
@@ -165,41 +159,45 @@ export function SettingsScreen({
     try {
       const imported = await pickBackupFile();
       Alert.alert(
-        'Заменить данные?',
-        `В файле ${imported.transactions.length} операций и ${imported.categories.length} категорий. Текущие данные будут заменены.`,
+        t('settings.replaceTitle'),
+        t('settings.replaceText', {
+          txs: `${imported.transactions.length} ${p('plural.records', imported.transactions.length)}`,
+          categories: `${imported.categories.length} ${p(
+            'plural.categories',
+            imported.categories.length,
+          )}`,
+        }),
         [
-          { text: 'Отмена', style: 'cancel' },
+          { text: t('common.cancel'), style: 'cancel' },
           {
-            text: 'Импортировать',
+            text: t('settings.importConfirm'),
             onPress: () => {
               const result = importData(imported);
-              const parts = [`Загружено операций: ${result.imported}.`];
+              const parts = [t('settings.importedLine', { count: result.imported })];
               if (result.skipped > 0) {
-                parts.push(`Пропущено некорректных записей: ${result.skipped}.`);
+                parts.push(t('settings.skippedLine', { count: result.skipped }));
               }
               if (result.reassigned > 0) {
-                parts.push(
-                  `Перенесено в другую категорию: ${result.reassigned}.`,
-                );
+                parts.push(t('settings.reassignedLine', { count: result.reassigned }));
               }
-              Alert.alert('Импорт завершён', parts.join('\n'));
+              Alert.alert(t('settings.importDone'), parts.join('\n'));
             },
           },
         ],
       );
     } catch (err) {
       if (String(err).includes('CANCELED')) return;
-      Alert.alert('Не удалось импортировать', String(err));
+      Alert.alert(t('settings.importFailed'), String(err));
     }
   };
 
   const doReset = () => {
     Alert.alert(
-      'Удалить все данные?',
-      'Все операции будут удалены без возможности восстановления. Сначала сделайте резервную копию.',
+      t('settings.resetTitle'),
+      t('settings.resetText'),
       [
-        { text: 'Отмена', style: 'cancel' },
-        { text: 'Удалить всё', style: 'destructive', onPress: () => resetData() },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('settings.resetConfirm'), style: 'destructive', onPress: () => resetData() },
       ],
     );
   };
@@ -214,49 +212,49 @@ export function SettingsScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <SectionTitle>Деньги</SectionTitle>
+        <SectionTitle>{t('settings.money')}</SectionTitle>
         <Card style={styles.card}>
           <Row
             icon="₸"
-            label="Базовая валюта"
+            label={t('settings.baseCurrency')}
             value={`${base.code} ${base.symbol}`}
             onPress={onOpenCurrencies}
           />
           <Divider />
           <Row
             icon="💱"
-            label="Валюты и курсы"
+            label={t('settings.currenciesRates')}
             value={`${data.settings.currencies.length}`}
             onPress={onOpenCurrencies}
           />
           <Divider />
           <Row
             icon="🗂"
-            label="Категории"
+            label={t('settings.categoriesTitle')}
             value={`${data.categories.length}`}
             onPress={onOpenCategories}
           />
           <Divider />
           <Row
             icon="🎯"
-            label="Бюджеты и лимиты"
+            label={t('settings.budgetsTitle')}
             value={`${Object.keys(data.budgets).length}`}
             onPress={onOpenBudgets}
           />
           <Divider />
           <Row
             icon="🔁"
-            label="Регулярные операции"
+            label={t('settings.recurringTitle')}
             value={`${data.recurring.length}`}
             onPress={onOpenRecurring}
           />
         </Card>
 
-        <SectionTitle>Напоминания</SectionTitle>
+        <SectionTitle>{t('settings.remindersTitle')}</SectionTitle>
         <Card style={styles.card}>
           <Row
             icon="🔔"
-            label="Напоминать записывать траты"
+            label={t('settings.remindToggle')}
             right={
               <Switch
                 value={reminder.enabled}
@@ -269,7 +267,7 @@ export function SettingsScreen({
           <Divider />
           <Row
             icon="🕗"
-            label="Время напоминания"
+            label={t('settings.reminderTime')}
             value={`${String(reminder.hour).padStart(2, '0')}:${String(
               reminder.minute,
             ).padStart(2, '0')}`}
@@ -277,16 +275,16 @@ export function SettingsScreen({
           />
         </Card>
 
-        <SectionTitle>Оформление</SectionTitle>
+        <SectionTitle>{t('settings.appearanceTitle')}</SectionTitle>
         <Card style={styles.card}>
           <View style={styles.themeRow}>
             <Segmented
               value={mode}
               onChange={(key) => setMode(key as ThemeMode)}
               options={[
-                { key: 'dark', label: 'Тёмная' },
-                { key: 'light', label: 'Светлая' },
-                { key: 'system', label: 'Как в системе' },
+                { key: 'dark', label: t('settings.themeDark') },
+                { key: 'light', label: t('settings.themeLight') },
+                { key: 'system', label: t('settings.themeSystem') },
               ]}
             />
           </View>
@@ -322,7 +320,7 @@ export function SettingsScreen({
           })}
         </Card>
 
-        <SectionTitle>Цвет интерфейса</SectionTitle>
+        <SectionTitle>{t('settings.accentTitle')}</SectionTitle>
         <Card style={styles.card}>
           <View style={styles.accentBlock}>
             <View style={styles.accentRow}>
@@ -334,7 +332,7 @@ export function SettingsScreen({
                     key={hex}
                     onPress={() => updateSettings({ accentColor: hex })}
                     accessibilityRole="button"
-                    accessibilityLabel={`Цвет ${hex}`}
+                    accessibilityLabel={t('settings.accentAria', { hex })}
                     style={[
                       styles.accentDot,
                       { backgroundColor: hex },
@@ -364,16 +362,18 @@ export function SettingsScreen({
                 onPress={applyCustomAccent}
                 style={({ pressed }) => [styles.hexButton, pressed && { opacity: 0.8 }]}
               >
-                <Text style={styles.hexButtonText}>Применить</Text>
+                <Text style={styles.hexButtonText}>{t('common.apply')}</Text>
               </Pressable>
             </View>
             {!hexValid ? (
-              <Text style={styles.hexError}>Формат: #RGB или #RRGGBB</Text>
+              <Text style={styles.hexError}>{t('settings.accentInvalid')}</Text>
             ) : null}
 
             <View style={styles.accentFooter}>
               <Text style={styles.accentHint} numberOfLines={1}>
-                {accent ? `Свой цвет: ${accent}` : 'По умолчанию'}
+                {accent
+                  ? t('settings.accentCustom', { hex: accent })
+                  : t('settings.accentDefault')}
               </Text>
               <Pressable
                 onPress={() => {
@@ -382,35 +382,38 @@ export function SettingsScreen({
                 }}
                 hitSlop={8}
               >
-                <Text style={styles.accentReset}>Сбросить</Text>
+                <Text style={styles.accentReset}>{t('common.reset')}</Text>
               </Pressable>
             </View>
           </View>
         </Card>
 
-        <SectionTitle>Данные</SectionTitle>
+        <SectionTitle>{t('settings.dataTitle')}</SectionTitle>
         <Card style={styles.card}>
           <Row
             icon="⬆️"
-            label={busy ? 'Экспорт…' : 'Экспорт в файл'}
+            label={busy ? t('settings.exporting') : t('settings.exportAction')}
             onPress={busy ? undefined : doExport}
           />
           <Divider />
-          <Row icon="⬇️" label="Импорт из файла" onPress={doImport} />
+          <Row icon="⬇️" label={t('settings.importAction')} onPress={doImport} />
           <Divider />
-          <Row icon="🗑" label="Удалить все данные" onPress={doReset} danger />
+          <Row
+            icon="🗑"
+            label={t('settings.deleteAllAction')}
+            onPress={doReset}
+            danger
+          />
         </Card>
 
         <View style={styles.about}>
-          <Text style={styles.aboutTitle}>Финансы · 1.0.0</Text>
+          <Text style={styles.aboutTitle}>{t('settings.aboutBrand')} · 1.0.0</Text>
           <Text style={styles.aboutText}>
-            {data.transactions.length} операций · {data.categories.length} категорий ·{' '}
-            {data.settings.currencies.length} валют
+            {data.transactions.length} {p('plural.records', data.transactions.length)} ·{' '}
+            {data.categories.length} {p('plural.categories', data.categories.length)} ·{' '}
+            {data.settings.currencies.length}
           </Text>
-          <Text style={styles.aboutText}>
-            Данные хранятся только на этом телефоне. Регулярно делайте экспорт, чтобы не
-            потерять их при переустановке приложения.
-          </Text>
+          <Text style={styles.aboutText}>{t('settings.aboutNote')}</Text>
         </View>
 
         <View style={{ height: spacing.huge }} />

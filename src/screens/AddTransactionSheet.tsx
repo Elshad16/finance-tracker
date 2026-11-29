@@ -18,6 +18,7 @@ import { CurrencyPill, CurrencyPickerModal } from '../components/CurrencyPicker'
 import { CalendarModal } from '../components/CalendarModal';
 import { Keypad } from '../components/Keypad';
 import { CategoryAvatar } from '../components/TxRow';
+import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { Button, Segmented } from '../components/ui';
 import { formatDayHeader, todayISO } from '../lib/date';
@@ -39,6 +40,7 @@ export function AddTransactionSheet({
   onClose: () => void;
 }) {
   const { data, addTransaction, updateTransaction, deleteTransaction } = useApp();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
 
   const [type, setType] = useState<TxType>(defaultType);
@@ -122,10 +124,10 @@ export function AddTransactionSheet({
 
   const askDelete = () => {
     if (!initial) return;
-    Alert.alert('Удалить запись?', 'Это действие нельзя отменить.', [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(t('add.deleteTitle'), t('add.deleteText'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Удалить',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => {
           deleteTransaction(initial.id);
@@ -158,14 +160,14 @@ export function AddTransactionSheet({
       >
         <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-            <Text style={styles.cancel}>Отмена</Text>
+            <Text style={styles.cancel}>{t('common.cancel')}</Text>
           </Pressable>
           <Text style={styles.headerTitle}>
-            {initial ? 'Изменить запись' : 'Новая запись'}
+            {initial ? t('add.editRecord') : t('add.newRecord')}
           </Text>
           {initial ? (
             <Pressable onPress={askDelete} hitSlop={10} style={styles.headerBtn}>
-              <Text style={styles.delete}>Удалить</Text>
+              <Text style={styles.delete}>{t('common.delete')}</Text>
             </Pressable>
           ) : (
             <View style={styles.headerBtn} />
@@ -182,8 +184,8 @@ export function AddTransactionSheet({
             value={type}
             onChange={(k) => setType(k as TxType)}
             options={[
-              { key: 'expense', label: 'Расход', color: colors.expense },
-              { key: 'income', label: 'Доход', color: colors.income },
+              { key: 'expense', label: t('add.expense'), color: colors.expense },
+              { key: 'income', label: t('add.income'), color: colors.income },
             ]}
           />
 
@@ -209,7 +211,7 @@ export function AddTransactionSheet({
             </View>
           </View>
 
-          <Text style={styles.sectionLabel}>Категория</Text>
+          <Text style={styles.sectionLabel}>{t('add.category')}</Text>
           <View style={styles.grid}>
             {categories.map((cat) => {
               const active = cat.id === categoryId;
@@ -247,7 +249,7 @@ export function AddTransactionSheet({
             <TextInput
               value={note}
               onChangeText={setNote}
-              placeholder="Комментарий (необязательно)"
+              placeholder={t('add.comment')}
               placeholderTextColor={colors.textMuted}
               style={styles.noteInput}
               onFocus={() => setNoteFocused(true)}
@@ -267,7 +269,7 @@ export function AddTransactionSheet({
             <>
               <Keypad onKey={pressKey} onBackspace={backspace} />
               <Button
-                title={initial ? 'Сохранить изменения' : 'Добавить'}
+                title={initial ? t('add.saveChanges') : t('add.submit')}
                 onPress={save}
                 disabled={!(amount > 0)}
                 style={{ backgroundColor: accent, marginTop: spacing.md }}
