@@ -1,4 +1,4 @@
-import type { AppData, Category, CurrencyDef } from '../types';
+import type { AppData, Account, Category, CurrencyDef } from '../types';
 import { categoryPalette } from '../theme/tokens';
 
 /** Базовые валюты «из коробки». Курс — сколько KZT стоит 1 единица валюты. */
@@ -97,16 +97,32 @@ export function defaultCategories(): Category[] {
 
 export function makeInitialData(): AppData {
   return {
-    version: 1,
+    version: 3,
     transactions: [],
     categories: defaultCategories(),
     settings: {
       baseCurrency: 'KZT',
       currencies: DEFAULT_CURRENCIES.map((c) => ({ ...c })),
       reminder: { enabled: false, hour: 20, minute: 0 },
+      language: 'system',
     },
     budgets: {},
     recurring: [],
+    accounts: [defaultAccount('KZT')],
+    transfers: [],
+  };
+}
+
+/** Счёт по умолчанию — к нему привязываются старые операции. */
+export function defaultAccount(currency: string, name = 'Основной'): Account {
+  return {
+    id: 'main',
+    name,
+    emoji: '💳',
+    color: '#4F46E5',
+    currency,
+    initialBalance: 0,
+    archived: false,
   };
 }
 

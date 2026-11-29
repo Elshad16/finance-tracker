@@ -1,6 +1,14 @@
 import { normalizeHex } from '../lib/accent';
-import { makeInitialData } from '../lib/defaults';
-import type { AppData, Category, RecurringRule, Settings, Transaction } from '../types';
+import { defaultAccount, makeInitialData } from '../lib/defaults';
+import type {
+  AppData,
+  Account,
+  Category,
+  RecurringRule,
+  Settings,
+  Transaction,
+  Transfer,
+} from '../types';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -72,6 +80,33 @@ export function sanitizeRecurring(raw: unknown): RecurringRule[] {
   );
 }
 
+export function sanitizeAccounts(raw: unknown, currency: string): Account[] {
+  if (!Array.isArray(raw)) return [defaultAccount(currency)];
+  const list = raw.filter(
+    (a): a is Account =>
+      !!a &&
+      typeof a === 'object' &&
+      typeof (a as Account).id === 'string' &&
+      typeof (a as Account).name === 'string' &&
+      typeof (a as Account).currency === 'string',
+  );
+  return list.length > 0 ? list : [defaultAccount(currency)];
+}
+
+export function sanitizeTransfers(raw: unknown, accountIds: Set<string>): Transfer[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (t): t is Transfer =>
+      !!t &&
+      typeof t === 'object' &&
+      typeof (t as Transfer).id === 'string' &&
+      accountIds.has((t as Transfer).fromAccountId) &&
+      accountIds.has((t as Transfer).toAccountId) &&
+      Number.isFinite((t as Transfer).amountFrom) &&
+      Number.isFinite((t as Transfer).amountTo),
+  );
+}
+
 /** Приводит произвольный объект к валидной операции или отбрасывает его. */
 export function normalizeTransaction(raw: unknown): Transaction | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -92,6 +127,7 @@ export function normalizeTransaction(raw: unknown): Transaction | null {
     currency: typeof t.currency === 'string' && t.currency ? t.currency : 'KZT',
     rate: typeof t.rate === 'number' && Number.isFinite(t.rate) && t.rate > 0 ? t.rate : 1,
     categoryId: t.categoryId,
+    accountId: typeof t.accountId === 'string' && t.accountId ? t.accountId : 'main',
     date: t.date,
     note: typeof t.note === 'string' ? t.note : '',
     createdAt:
@@ -105,13 +141,13 @@ export interface CleanResult {
   data: AppData;
   /** Сколько операций отброшено как некорректные. */
   skipped: number;
-  /** Сколько операций переназначено на другую категорию. */
+  /** Сколько операций переназначено на другую категорию или счёт. */
   reassigned: number;
 }
 
 /**
- * Проверяет и чистит данные (импорт бэкапа, миграция): невалидные операции
- * отбрасываются, ссылки на несуществующие категории переназначаются.
+ * Проверяет и чистит данные (импорт бэкапа, миграция): невалидные записи
+ * отбрасываются, ссылки на удалённые категории и счёта переназначаются.
  */
 export function sanitizeAppData(raw: unknown): CleanResult {
   const base = makeInitialData();
@@ -121,6 +157,11 @@ export function sanitizeAppData(raw: unknown): CleanResult {
   const categoryIds = new Set(categories.map((c) => c.id));
   const fallbackExpense = categories.find((c) => c.type === 'expense');
   const fallbackIncome = categories.find((c) => c.type === 'income');
+
+  const settings = sanitizeSettings(obj.settings, base.settings);
+  const accounts = sanitizeAccounts(obj.accounts, settings.baseCurrency);
+  const accountIds = new Set(accounts.map((a) => a.id));
+  const fallbackAccount = accounts[0]?.id ?? 'main';
 
   const rawTransactions = Array.isArray(obj.transactions) ? obj.transactions : [];
   let skipped = 0;
@@ -142,6 +183,10 @@ export function sanitizeAppData(raw: unknown): CleanResult {
       tx.categoryId = fallback.id;
       reassigned += 1;
     }
+    if (!tx.accountId || !accountIds.has(tx.accountId)) {
+      tx.accountId = fallbackAccount;
+      reassigned += 1;
+    }
     transactions.push(tx);
   }
 
@@ -150,9 +195,11 @@ export function sanitizeAppData(raw: unknown): CleanResult {
       version: base.version,
       transactions,
       categories,
-      settings: sanitizeSettings(obj.settings, base.settings),
+      settings,
       budgets: sanitizeBudgets(obj.budgets),
       recurring: sanitizeRecurring(obj.recurring),
+      accounts,
+      transfers: sanitizeTransfers(obj.transfers, accountIds),
     },
     skipped,
     reassigned,

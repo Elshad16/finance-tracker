@@ -50,7 +50,32 @@ export interface Transaction {
   /** Курс к базовой валюте на момент создания операции. */
   rate: number;
   categoryId: string;
+  /** Счёт, к которому относится операция. */
+  accountId?: string;
   /** ISO-дата вида YYYY-MM-DD (локальная). */
+  date: string;
+  note: string;
+  createdAt: number;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+  currency: string;
+  initialBalance: number;
+  archived: boolean;
+}
+
+export interface Transfer {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  /** Сумма списания в валюте счёта-источника. */
+  amountFrom: number;
+  /** Сумма зачисления в валюте счёта-получателя. */
+  amountTo: number;
   date: string;
   note: string;
   createdAt: number;
@@ -65,6 +90,10 @@ export interface AppData {
   budgets: Record<string, number>;
   /** Правила повторяющихся операций. */
   recurring: RecurringRule[];
+  /** Счета (кошельки). */
+  accounts: Account[];
+  /** Переводы между счетами (не входят в доходы/расходы). */
+  transfers: Transfer[];
 }
 
 export interface RecurringRule {

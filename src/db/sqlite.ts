@@ -12,10 +12,13 @@ interface TxRow {
   currency: string;
   rate: number;
   category_id: string;
+  account_id: string | null;
   date: string;
   note: string;
   created_at: number;
 }
+
+const SCHEMA_VERSION = 1;
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -31,6 +34,7 @@ async function db(): Promise<SQLite.SQLiteDatabase> {
       currency TEXT NOT NULL,
       rate REAL NOT NULL,
       category_id TEXT NOT NULL,
+      account_id TEXT NOT NULL DEFAULT 'main',
       date TEXT NOT NULL,
       note TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL
@@ -42,6 +46,21 @@ async function db(): Promise<SQLite.SQLiteDatabase> {
       value TEXT NOT NULL
     );
   `);
+
+  // Миграция: в старых базах колонки account_id не было.
+  const row = await opened.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  const version = row?.user_version ?? 0;
+  if (version < SCHEMA_VERSION) {
+    try {
+      await opened.execAsync(
+        "ALTER TABLE transactions ADD COLUMN account_id TEXT NOT NULL DEFAULT 'main'",
+      );
+    } catch {
+      // Колонка уже есть — это нормально.
+    }
+    await opened.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  }
+
   database = opened;
   return opened;
 }
@@ -54,6 +73,7 @@ function toTx(row: TxRow): Transaction {
     currency: row.currency,
     rate: row.rate,
     categoryId: row.category_id,
+    accountId: row.account_id ?? 'main',
     date: row.date,
     note: row.note ?? '',
     createdAt: row.created_at,
@@ -77,14 +97,15 @@ export const sqliteRepository: TxRepository = {
     const opened = await db();
     await opened.runAsync(
       `INSERT OR REPLACE INTO transactions
-         (id, type, amount, currency, rate, category_id, date, note, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, type, amount, currency, rate, category_id, account_id, date, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       tx.id,
       tx.type,
       tx.amount,
       tx.currency,
       tx.rate,
       tx.categoryId,
+      tx.accountId ?? 'main',
       tx.date,
       tx.note,
       tx.createdAt,
@@ -95,13 +116,14 @@ export const sqliteRepository: TxRepository = {
     const opened = await db();
     await opened.runAsync(
       `UPDATE transactions
-          SET type = ?, amount = ?, currency = ?, rate = ?, category_id = ?, date = ?, note = ?
+          SET type = ?, amount = ?, currency = ?, rate = ?, category_id = ?, account_id = ?, date = ?, note = ?
         WHERE id = ?`,
       tx.type,
       tx.amount,
       tx.currency,
       tx.rate,
       tx.categoryId,
+      tx.accountId ?? 'main',
       tx.date,
       tx.note,
       tx.id,
@@ -121,14 +143,15 @@ export const sqliteRepository: TxRepository = {
       for (const tx of txs) {
         await opened.runAsync(
           `INSERT OR REPLACE INTO transactions
-             (id, type, amount, currency, rate, category_id, date, note, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             (id, type, amount, currency, rate, category_id, account_id, date, note, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           tx.id,
           tx.type,
           tx.amount,
           tx.currency,
           tx.rate,
           tx.categoryId,
+          tx.accountId ?? 'main',
           tx.date,
           tx.note,
           tx.createdAt,

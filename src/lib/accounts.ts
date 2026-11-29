@@ -1,0 +1,80 @@
+import type { Account, CurrencyDef, Transaction, Transfer } from '../types';
+
+export type RatesMap = Record<string, number>;
+
+/** Карта «код валюты → сколько базовой валюты стоит 1 единица». */
+export function ratesFromCurrencies(currencies: CurrencyDef[]): RatesMap {
+  const rates: RatesMap = {};
+  for (const currency of currencies) {
+    rates[currency.code] = currency.rate > 0 ? currency.rate : 1;
+  }
+  return rates;
+}
+
+export function convertCurrency(
+  amount: number,
+  from: string,
+  to: string,
+  rates: RatesMap,
+): number {
+  if (from === to) return amount;
+  const fromRate = rates[from] ?? 1;
+  const toRate = rates[to] ?? 1;
+  return (amount * fromRate) / toRate;
+}
+
+/**
+ * Баланс счёта в его валюте: начальный остаток + доходы − расходы
+ * + поступления по переводам − списания по переводам.
+ */
+export function accountBalance(
+  account: Account,
+  transactions: Transaction[],
+  transfers: Transfer[],
+  rates: RatesMap,
+): number {
+  let balance = account.initialBalance;
+
+  for (const tx of transactions) {
+    if ((tx.accountId ?? 'main') !== account.id) continue;
+    const value = convertCurrency(tx.amount, tx.currency, account.currency, rates);
+    balance += tx.type === 'income' ? value : -value;
+  }
+
+  for (const transfer of transfers) {
+    if (transfer.fromAccountId === account.id) balance -= transfer.amountFrom;
+    if (transfer.toAccountId === account.id) balance += transfer.amountTo;
+  }
+
+  return balance;
+}
+
+/** Суммарный баланс активных счетов в базовой валюте. */
+export function totalBalanceInBase(
+  accounts: Account[],
+  transactions: Transaction[],
+  transfers: Transfer[],
+  rates: RatesMap,
+): number {
+  return accounts
+    .filter((account) => !account.archived)
+    .reduce((sum, account) => {
+      const balance = accountBalance(account, transactions, transfers, rates);
+      return sum + convertCurrency(balance, account.currency, baseCodeOf(rates), rates);
+    }, 0);
+}
+
+/** Базовая валюта — та, у которой курс 1 (по построению словаря). */
+function baseCodeOf(rates: RatesMap): string {
+  const entry = Object.entries(rates).find(([, rate]) => rate === 1);
+  return entry ? entry[0] : 'KZT';
+}
+
+export function activeAccounts(accounts: Account[]): Account[] {
+  return accounts.filter((account) => !account.archived);
+}
+
+export function accountById(accounts: Account[], id: string | undefined): Account | undefined {
+  if (!id) return accounts[0];
+  return accounts.find((account) => account.id === id) ?? accounts[0];
+}

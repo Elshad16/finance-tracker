@@ -48,7 +48,12 @@ import { kk } from '../src/i18n/kk';
 import { ru } from '../src/i18n/ru';
 import { pluralIndex, pluralWord, setLanguage, translate } from '../src/i18n';
 import { categoryName } from '../src/i18n/labels';
-import type { Category, CurrencyDef, RecurringRule, Transaction } from '../src/types';
+import type { Account, Category, CurrencyDef, RecurringRule, Transaction, Transfer } from '../src/types';
+import {
+  accountBalance,
+  ratesFromCurrencies,
+  totalBalanceInBase,
+} from '../src/lib/accounts';
 
 const cats = defaultCategories();
 const food = cats.find((c) => c.name === 'Продукты') as Category;
@@ -531,6 +536,58 @@ describe('i18n', () => {
 
     setLanguage('ru');
     expect(categoryName(foodCategory)).toBe('Продукты');
+  });
+});
+
+describe('счета и переводы', () => {
+  const rates = ratesFromCurrencies([
+    { code: 'KZT', symbol: '₸', name: 'Тенге', rate: 1 },
+    { code: 'USD', symbol: '$', name: 'Доллар', rate: 500 },
+  ]);
+  const main: Account = {
+    id: 'main',
+    name: 'Основной',
+    emoji: '💳',
+    color: '#4F46E5',
+    currency: 'KZT',
+    initialBalance: 100000,
+    archived: false,
+  };
+  const usd: Account = { ...main, id: 'usd', name: 'Доллары', currency: 'USD', initialBalance: 0 };
+
+  const txs: Transaction[] = [
+    { id: 'a1', type: 'income', amount: 50000, currency: 'KZT', rate: 1, categoryId: salary.id, accountId: 'main', date: '2026-11-01', note: '', createdAt: 1 },
+    { id: 'a2', type: 'expense', amount: 20000, currency: 'KZT', rate: 1, categoryId: food.id, accountId: 'main', date: '2026-11-02', note: '', createdAt: 2 },
+    { id: 'a3', type: 'expense', amount: 100, currency: 'KZT', rate: 1, categoryId: food.id, accountId: 'usd', date: '2026-11-03', note: '', createdAt: 3 },
+  ];
+
+  it('баланс = начальный + доходы − расходы', () => {
+    expect(accountBalance(main, txs, [], rates)).toBe(130000);
+  });
+
+  it('конвертирует операцию в валюту счёта', () => {
+    expect(accountBalance(usd, txs, [], rates)).toBeCloseTo(-0.2, 6);
+  });
+
+  it('перевод двигает балансы и не попадает в доходы/расходы', () => {
+    const transfers: Transfer[] = [
+      { id: 'tr1', fromAccountId: 'main', toAccountId: 'usd', amountFrom: 50000, amountTo: 100, date: '2026-11-04', note: '', createdAt: 1 },
+    ];
+    expect(accountBalance(main, [], transfers, rates)).toBe(50000);
+    expect(accountBalance(usd, [], transfers, rates)).toBe(100);
+    expect(totalsOf([])).toEqual({ income: 0, expense: 0, balance: 0 });
+  });
+
+  it('суммарный баланс считается в базовой валюте', () => {
+    const transfers: Transfer[] = [
+      { id: 'tr2', fromAccountId: 'main', toAccountId: 'usd', amountFrom: 50000, amountTo: 100, date: '2026-11-04', note: '', createdAt: 1 },
+    ];
+    // 50 000 KZT на main + 100 USD на usd (= 50 000 KZT)
+    expect(totalBalanceInBase([main, usd], [], transfers, rates)).toBe(100000);
+  });
+
+  it('архивный счёт не входит в общий баланс', () => {
+    expect(totalBalanceInBase([{ ...main, archived: true }], [], [], rates)).toBe(0);
   });
 });
 

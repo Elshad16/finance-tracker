@@ -27,11 +27,13 @@ import type {
 } from '../types';
 import {
   parseJson,
+  sanitizeAccounts,
   sanitizeAppData,
   sanitizeBudgets,
   sanitizeCategories,
   sanitizeRecurring,
   sanitizeSettings,
+  sanitizeTransfers,
 } from './sanitize';
 
 const LEGACY_KEY = 'finance-tracker/v1';
@@ -42,6 +44,8 @@ const KV = {
   settings: 'settings',
   budgets: 'budgets',
   recurring: 'recurring',
+  accounts: 'accounts',
+  transfers: 'transfers',
 } as const;
 
 export interface ImportResult {
@@ -116,6 +120,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         repo.setKv(KV.settings, JSON.stringify(snapshot.settings)),
         repo.setKv(KV.budgets, JSON.stringify(snapshot.budgets)),
         repo.setKv(KV.recurring, JSON.stringify(snapshot.recurring)),
+        repo.setKv(KV.accounts, JSON.stringify(snapshot.accounts)),
+        repo.setKv(KV.transfers, JSON.stringify(snapshot.transfers)),
       ]).catch((err) => reportError('Не удалось сохранить настройки', err));
     },
     [reportError],
@@ -128,12 +134,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const { repo, transactions, backend: kind } = await openRepository();
       repoRef.current = repo;
 
-      const [catsRaw, settingsRaw, budgetsRaw, recurringRaw] = await Promise.all([
-        repo.getKv(KV.categories),
-        repo.getKv(KV.settings),
-        repo.getKv(KV.budgets),
-        repo.getKv(KV.recurring),
-      ]);
+      const [catsRaw, settingsRaw, budgetsRaw, recurringRaw, accountsRaw, transfersRaw] =
+        await Promise.all([
+          repo.getKv(KV.categories),
+          repo.getKv(KV.settings),
+          repo.getKv(KV.budgets),
+          repo.getKv(KV.recurring),
+          repo.getKv(KV.accounts),
+          repo.getKv(KV.transfers),
+        ]);
 
       const base = makeInitialData();
       let txs = transactions;
@@ -141,6 +150,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let settings = sanitizeSettings(parseJson(settingsRaw), base.settings);
       let budgets = sanitizeBudgets(parseJson(budgetsRaw));
       let recurring = sanitizeRecurring(parseJson(recurringRaw));
+      const accounts = sanitizeAccounts(parseJson(accountsRaw), settings.baseCurrency);
+      const accountIds = new Set(accounts.map((a) => a.id));
+      txs = txs.map((tx) =>
+        tx.accountId && accountIds.has(tx.accountId) ? tx : { ...tx, accountId: accounts[0].id },
+      );
+      const transfers = sanitizeTransfers(parseJson(transfersRaw), accountIds);
 
       // Одноразовая миграция из старого формата (JSON в AsyncStorage).
       if (txs.length === 0) {
@@ -183,6 +198,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         settings,
         budgets,
         recurring,
+        accounts,
+        transfers,
       });
       setBackend(kind);
       setReady(true);
@@ -237,7 +254,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!ready || !repoRef.current) return;
     const timer = setTimeout(() => flushKv(dataRef.current), 300);
     return () => clearTimeout(timer);
-  }, [ready, data.categories, data.settings, data.budgets, data.recurring, flushKv]);
+  }, [ready, data.categories, data.settings, data.budgets, data.recurring, data.accounts, data.transfers, flushKv]);
 
   // …но при уходе в фон дописываем сразу, чтобы не потерять правку.
   useEffect(() => {
@@ -252,6 +269,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const tx: Transaction = {
         ...input,
         amount: roundMoney(input.amount),
+        accountId:
+          input.accountId ?? dataRef.current.accounts[0]?.id ?? 'main',
         id: makeId(),
         createdAt: Date.now(),
       };
