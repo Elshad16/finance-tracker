@@ -52,6 +52,14 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 /**
+ * Округляет сумму до копеек. Хранение во float неизбежно даёт хвосты вида
+ * 0.30000000000000004 — округляем на входе, чтобы они не копились.
+ */
+export function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
  * Превращает поисковый запрос в проверку суммы.
  * - "120"     → 120, 120.5, 1200, 12000 (совпадение по началу числа)
  * - "100-500" → диапазон включительно

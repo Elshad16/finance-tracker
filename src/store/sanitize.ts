@@ -1,0 +1,151 @@
+import { makeInitialData } from '../lib/defaults';
+import type { AppData, Category, RecurringRule, Settings, Transaction } from '../types';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function parseJson(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeCategories(raw: unknown, fallback: Category[]): Category[] {
+  if (!Array.isArray(raw)) return fallback;
+  const list = raw.filter(
+    (c): c is Category =>
+      !!c &&
+      typeof c === 'object' &&
+      typeof (c as Category).id === 'string' &&
+      typeof (c as Category).name === 'string',
+  );
+  return list.length > 0 ? list : fallback;
+}
+
+export function sanitizeSettings(raw: unknown, fallback: Settings): Settings {
+  if (!raw || typeof raw !== 'object') return fallback;
+  const obj = raw as Partial<Settings>;
+  return {
+    ...fallback,
+    ...obj,
+    reminder: { ...fallback.reminder, ...(obj.reminder ?? {}) },
+    currencies:
+      Array.isArray(obj.currencies) && obj.currencies.length > 0
+        ? obj.currencies
+        : fallback.currencies,
+    displayCurrency:
+      typeof obj.displayCurrency === 'string' ? obj.displayCurrency : undefined,
+  };
+}
+
+export function sanitizeBudgets(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+export function sanitizeRecurring(raw: unknown): RecurringRule[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (r): r is RecurringRule =>
+      !!r &&
+      typeof r === 'object' &&
+      typeof (r as RecurringRule).id === 'string' &&
+      Number.isFinite((r as RecurringRule).amount) &&
+      typeof (r as RecurringRule).dayOfMonth === 'number',
+  );
+}
+
+/** Приводит произвольный объект к валидной операции или отбрасывает его. */
+export function normalizeTransaction(raw: unknown): Transaction | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const t = raw as Partial<Transaction>;
+
+  if (typeof t.id !== 'string' || t.id.length === 0) return null;
+  if (t.type !== 'expense' && t.type !== 'income') return null;
+  if (typeof t.amount !== 'number' || !Number.isFinite(t.amount) || t.amount <= 0) {
+    return null;
+  }
+  if (typeof t.date !== 'string' || !ISO_DATE.test(t.date)) return null;
+  if (typeof t.categoryId !== 'string' || t.categoryId.length === 0) return null;
+
+  return {
+    id: t.id,
+    type: t.type,
+    amount: t.amount,
+    currency: typeof t.currency === 'string' && t.currency ? t.currency : 'KZT',
+    rate: typeof t.rate === 'number' && Number.isFinite(t.rate) && t.rate > 0 ? t.rate : 1,
+    categoryId: t.categoryId,
+    date: t.date,
+    note: typeof t.note === 'string' ? t.note : '',
+    createdAt:
+      typeof t.createdAt === 'number' && Number.isFinite(t.createdAt)
+        ? t.createdAt
+        : Date.now(),
+  };
+}
+
+export interface CleanResult {
+  data: AppData;
+  /** Сколько операций отброшено как некорректные. */
+  skipped: number;
+  /** Сколько операций переназначено на другую категорию. */
+  reassigned: number;
+}
+
+/**
+ * Проверяет и чистит данные (импорт бэкапа, миграция): невалидные операции
+ * отбрасываются, ссылки на несуществующие категории переназначаются.
+ */
+export function sanitizeAppData(raw: unknown): CleanResult {
+  const base = makeInitialData();
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<AppData>;
+
+  const categories = sanitizeCategories(obj.categories, base.categories);
+  const categoryIds = new Set(categories.map((c) => c.id));
+  const fallbackExpense = categories.find((c) => c.type === 'expense');
+  const fallbackIncome = categories.find((c) => c.type === 'income');
+
+  const rawTransactions = Array.isArray(obj.transactions) ? obj.transactions : [];
+  let skipped = 0;
+  let reassigned = 0;
+  const transactions: Transaction[] = [];
+
+  for (const item of rawTransactions) {
+    const tx = normalizeTransaction(item);
+    if (!tx) {
+      skipped += 1;
+      continue;
+    }
+    if (!categoryIds.has(tx.categoryId)) {
+      const fallback = tx.type === 'income' ? fallbackIncome : fallbackExpense;
+      if (!fallback) {
+        skipped += 1;
+        continue;
+      }
+      tx.categoryId = fallback.id;
+      reassigned += 1;
+    }
+    transactions.push(tx);
+  }
+
+  return {
+    data: {
+      version: base.version,
+      transactions,
+      categories,
+      settings: sanitizeSettings(obj.settings, base.settings),
+      budgets: sanitizeBudgets(obj.budgets),
+      recurring: sanitizeRecurring(obj.recurring),
+    },
+    skipped,
+    reassigned,
+  };
+}

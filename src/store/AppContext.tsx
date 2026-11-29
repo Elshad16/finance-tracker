@@ -8,10 +8,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
 
 import { openRepository, type TxRepository } from '../db';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
+import { roundMoney } from '../lib/money';
 import { isRatesStale, mergeRates, fetchRates } from '../lib/rates';
 import { applyRecurring } from '../lib/recurring';
 import type {
@@ -21,6 +23,14 @@ import type {
   Settings,
   Transaction,
 } from '../types';
+import {
+  parseJson,
+  sanitizeAppData,
+  sanitizeBudgets,
+  sanitizeCategories,
+  sanitizeRecurring,
+  sanitizeSettings,
+} from './sanitize';
 
 const LEGACY_KEY = 'finance-tracker/v1';
 const DATA_VERSION = 2;
@@ -32,80 +42,19 @@ const KV = {
   recurring: 'recurring',
 } as const;
 
-function parseJson(raw: string | null): unknown {
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function sanitizeCategories(raw: unknown, fallback: Category[]): Category[] {
-  if (!Array.isArray(raw)) return fallback;
-  const list = raw.filter(
-    (c): c is Category =>
-      !!c && typeof c === 'object' && typeof (c as Category).id === 'string' && typeof (c as Category).name === 'string',
-  );
-  return list.length > 0 ? list : fallback;
-}
-
-function sanitizeSettings(raw: unknown, fallback: Settings): Settings {
-  if (!raw || typeof raw !== 'object') return fallback;
-  const obj = raw as Partial<Settings>;
-  return {
-    ...fallback,
-    ...obj,
-    reminder: { ...fallback.reminder, ...(obj.reminder ?? {}) },
-    currencies:
-      Array.isArray(obj.currencies) && obj.currencies.length > 0
-        ? obj.currencies
-        : fallback.currencies,
-  };
-}
-
-function sanitizeBudgets(raw: unknown): Record<string, number> {
-  if (!raw || typeof raw !== 'object') return {};
-  const result: Record<string, number> = {};
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof value === 'number' && value > 0) result[key] = value;
-  }
-  return result;
-}
-
-function sanitizeRecurring(raw: unknown): RecurringRule[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (r): r is RecurringRule =>
-      !!r &&
-      typeof r === 'object' &&
-      typeof (r as RecurringRule).id === 'string' &&
-      typeof (r as RecurringRule).amount === 'number' &&
-      typeof (r as RecurringRule).dayOfMonth === 'number',
-  );
-}
-
-function normalizeTx(raw: unknown): Transaction | null {
-  const t = raw as Transaction | null;
-  if (!t || typeof t.id !== 'string' || typeof t.amount !== 'number') return null;
-  if (t.type !== 'expense' && t.type !== 'income') return null;
-  return {
-    id: t.id,
-    type: t.type,
-    amount: t.amount,
-    currency: t.currency ?? 'KZT',
-    rate: typeof t.rate === 'number' ? t.rate : 1,
-    categoryId: t.categoryId,
-    date: t.date,
-    note: t.note ?? '',
-    createdAt: typeof t.createdAt === 'number' ? t.createdAt : Date.now(),
-  };
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+  reassigned: number;
 }
 
 interface AppContextValue {
   data: AppData;
   ready: boolean;
   backend: 'sqlite' | 'memory' | null;
+  /** Сообщение о сбое записи (показывается плашкой и само исчезает). */
+  notice: string | null;
+  dismissNotice: () => void;
   addTransaction: (input: Omit<Transaction, 'id' | 'createdAt'>) => void;
   updateTransaction: (id: string, patch: Partial<Omit<Transaction, 'id'>>) => void;
   deleteTransaction: (id: string) => void;
@@ -117,6 +66,9 @@ interface AppContextValue {
   addRecurring: (input: Omit<RecurringRule, 'id' | 'lastAppliedMonth'>) => void;
   updateRecurring: (id: string, patch: Partial<Omit<RecurringRule, 'id'>>) => void;
   deleteRecurring: (id: string) => void;
+  /** Импорт бэкапа: данные проверяются, ошибки не ломают приложение. */
+  importData: (raw: unknown) => ImportResult;
+  /** Замена данных изнутри приложения (например, смена базовой валюты). */
   replaceData: (next: AppData) => void;
   resetData: () => void;
 }
@@ -127,9 +79,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(() => makeInitialData());
   const [ready, setReady] = useState(false);
   const [backend, setBackend] = useState<'sqlite' | 'memory' | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const repoRef = useRef<TxRepository | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
+
+  const reportError = useCallback((message: string, err?: unknown) => {
+    console.warn(message, err);
+    setNotice(message);
+  }, []);
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  /** Пишет небольшие справочники в KV; вызывается по таймеру и при уходе в фон. */
+  const flushKv = useCallback(
+    (snapshot: AppData) => {
+      const repo = repoRef.current;
+      if (!repo) return;
+      Promise.all([
+        repo.setKv(KV.categories, JSON.stringify(snapshot.categories)),
+        repo.setKv(KV.settings, JSON.stringify(snapshot.settings)),
+        repo.setKv(KV.budgets, JSON.stringify(snapshot.budgets)),
+        repo.setKv(KV.recurring, JSON.stringify(snapshot.recurring)),
+      ]).catch((err) => reportError('Не удалось сохранить настройки', err));
+    },
+    [reportError],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -152,24 +134,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let budgets = sanitizeBudgets(parseJson(budgetsRaw));
       let recurring = sanitizeRecurring(parseJson(recurringRaw));
 
-      // Одноразовая миграция данных из старого формата (JSON в AsyncStorage).
+      // Одноразовая миграция из старого формата (JSON в AsyncStorage).
       if (txs.length === 0) {
         try {
           const legacyRaw = await AsyncStorage.getItem(LEGACY_KEY);
-          const legacy = parseJson(legacyRaw) as
-            | { transactions?: unknown; categories?: unknown; settings?: unknown }
-            | null;
-          const migrated = Array.isArray(legacy?.transactions)
-            ? (legacy!.transactions as unknown[]).map(normalizeTx).filter((t): t is Transaction => !!t)
-            : [];
-          if (migrated.length > 0) {
-            txs = migrated;
-            categories = sanitizeCategories(legacy?.categories, categories);
-            settings = sanitizeSettings(legacy?.settings, settings);
-            await repo.replaceAll(txs);
-            await repo.setKv(KV.categories, JSON.stringify(categories));
-            await repo.setKv(KV.settings, JSON.stringify(settings));
-            // Старый JSON удаляем, иначе после сброса данных он «воскресит» операции.
+          if (legacyRaw) {
+            const cleaned = sanitizeAppData(parseJson(legacyRaw));
+            if (cleaned.data.transactions.length > 0) {
+              txs = cleaned.data.transactions;
+              categories = cleaned.data.categories;
+              settings = cleaned.data.settings;
+              await repo.replaceAll(txs);
+              await repo.setKv(KV.categories, JSON.stringify(categories));
+              await repo.setKv(KV.settings, JSON.stringify(settings));
+            }
+            // Старый JSON удаляем, чтобы сброс данных не «воскрешал» операции.
             await AsyncStorage.removeItem(LEGACY_KEY);
           }
         } catch (err) {
@@ -201,7 +180,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setReady(true);
     })().catch((err) => {
       console.warn('Не удалось открыть хранилище:', err);
-      if (alive) setReady(true);
+      if (alive) {
+        setReady(true);
+        setNotice('Не удалось открыть хранилище. Изменения могут не сохраниться.');
+      }
     });
 
     return () => {
@@ -242,46 +224,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [ready]);
 
-  // Справочники и настройки — небольшие, их пишем в KV с задержкой.
+  // Справочники и настройки — небольшие, пишем с задержкой…
   useEffect(() => {
     if (!ready || !repoRef.current) return;
-    const repo = repoRef.current;
-    const timer = setTimeout(() => {
-      repo.setKv(KV.categories, JSON.stringify(data.categories)).catch(() => undefined);
-      repo.setKv(KV.settings, JSON.stringify(data.settings)).catch(() => undefined);
-      repo.setKv(KV.budgets, JSON.stringify(data.budgets)).catch(() => undefined);
-      repo.setKv(KV.recurring, JSON.stringify(data.recurring)).catch(() => undefined);
-    }, 300);
+    const timer = setTimeout(() => flushKv(dataRef.current), 300);
     return () => clearTimeout(timer);
-  }, [ready, data.categories, data.settings, data.budgets, data.recurring]);
+  }, [ready, data.categories, data.settings, data.budgets, data.recurring, flushKv]);
 
-  const addTransaction = useCallback((input: Omit<Transaction, 'id' | 'createdAt'>) => {
-    const tx: Transaction = { ...input, id: makeId(), createdAt: Date.now() };
-    setData((prev) => ({ ...prev, transactions: [tx, ...prev.transactions] }));
-    repoRef.current?.insert(tx).catch((err) => console.warn('Не удалось сохранить:', err));
-  }, []);
+  // …но при уходе в фон дописываем сразу, чтобы не потерять правку.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') flushKv(dataRef.current);
+    });
+    return () => subscription.remove();
+  }, [flushKv]);
+
+  const addTransaction = useCallback(
+    (input: Omit<Transaction, 'id' | 'createdAt'>) => {
+      const tx: Transaction = {
+        ...input,
+        amount: roundMoney(input.amount),
+        id: makeId(),
+        createdAt: Date.now(),
+      };
+      setData((prev) => ({ ...prev, transactions: [tx, ...prev.transactions] }));
+      repoRef.current
+        ?.insert(tx)
+        .catch((err) => reportError('Не удалось сохранить операцию', err));
+    },
+    [reportError],
+  );
 
   const updateTransaction = useCallback(
     (id: string, patch: Partial<Omit<Transaction, 'id'>>) => {
+      const safePatch =
+        typeof patch.amount === 'number' ? { ...patch, amount: roundMoney(patch.amount) } : patch;
       const current = dataRef.current.transactions.find((t) => t.id === id);
       if (current) {
-        repoRef.current?.update({ ...current, ...patch }).catch(() => undefined);
+        repoRef.current
+          ?.update({ ...current, ...safePatch })
+          .catch((err) => reportError('Не удалось сохранить изменения', err));
       }
       setData((prev) => ({
         ...prev,
-        transactions: prev.transactions.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+        transactions: prev.transactions.map((t) =>
+          t.id === id ? { ...t, ...safePatch } : t,
+        ),
       }));
     },
-    [],
+    [reportError],
   );
 
-  const deleteTransaction = useCallback((id: string) => {
-    setData((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== id),
-    }));
-    repoRef.current?.remove(id).catch(() => undefined);
-  }, []);
+  const deleteTransaction = useCallback(
+    (id: string) => {
+      setData((prev) => ({
+        ...prev,
+        transactions: prev.transactions.filter((t) => t.id !== id),
+      }));
+      repoRef.current
+        ?.remove(id)
+        .catch((err) => reportError('Не удалось удалить операцию', err));
+    },
+    [reportError],
+  );
 
   const addCategory = useCallback((input: Omit<Category, 'id'>) => {
     setData((prev) => ({
@@ -297,37 +302,53 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const deleteCategory = useCallback((id: string) => {
-    setData((prev) => {
-      const fallbackExpense = prev.categories.find(
-        (c) => c.type === 'expense' && c.id !== id,
-      );
-      const fallbackIncome = prev.categories.find(
-        (c) => c.type === 'income' && c.id !== id,
-      );
-      const budgets = { ...prev.budgets };
-      delete budgets[id];
-      return {
-        ...prev,
-        budgets,
-        categories: prev.categories.filter((c) => c.id !== id),
-        transactions: prev.transactions.map((t) => {
-          if (t.categoryId !== id) return t;
-          const fallback = t.type === 'income' ? fallbackIncome : fallbackExpense;
-          return fallback ? { ...t, categoryId: fallback.id } : t;
-        }),
-      };
-    });
-  }, []);
+  const deleteCategory = useCallback(
+    (id: string) => {
+      const prev = dataRef.current;
+      const removed = prev.categories.find((c) => c.id === id);
+      const fallback =
+        removed?.type === 'income'
+          ? prev.categories.find((c) => c.type === 'income' && c.id !== id)
+          : prev.categories.find((c) => c.type === 'expense' && c.id !== id);
+
+      setData((p) => {
+        const budgets = { ...p.budgets };
+        delete budgets[id];
+        return {
+          ...p,
+          budgets,
+          // Правила регулярных операций тоже не должны ссылаться на удалённую категорию.
+          recurring: p.recurring.map((r) =>
+            r.categoryId === id && fallback ? { ...r, categoryId: fallback.id } : r,
+          ),
+          categories: p.categories.filter((c) => c.id !== id),
+          transactions: fallback
+            ? p.transactions.map((t) =>
+                t.categoryId === id ? { ...t, categoryId: fallback.id } : t,
+              )
+            : p.transactions,
+        };
+      });
+
+      if (fallback) {
+        // Важно: переносим не только в памяти, но и в SQLite.
+        repoRef.current
+          ?.reassignCategory(id, fallback.id)
+          .catch((err) => reportError('Не удалось перенести операции категории', err));
+      }
+    },
+    [reportError],
+  );
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setData((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
   }, []);
 
   const setBudget = useCallback((categoryId: string, amount: number) => {
+    const value = roundMoney(amount);
     setData((prev) => {
       const budgets = { ...prev.budgets };
-      if (amount > 0) budgets[categoryId] = amount;
+      if (value > 0) budgets[categoryId] = value;
       else delete budgets[categoryId];
       return { ...prev, budgets };
     });
@@ -355,45 +376,60 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setData((prev) => ({ ...prev, recurring: prev.recurring.filter((r) => r.id !== id) }));
   }, []);
 
-  const replaceData = useCallback((next: AppData) => {
-    const base = makeInitialData();
-    const cleaned: AppData = {
-      version: DATA_VERSION,
-      transactions: next.transactions,
-      categories: sanitizeCategories(next.categories, base.categories),
-      settings: sanitizeSettings(next.settings, base.settings),
-      budgets: sanitizeBudgets(next.budgets),
-      recurring: sanitizeRecurring(next.recurring),
-    };
-    setData(cleaned);
-    const repo = repoRef.current;
-    if (repo) {
-      repo.replaceAll(cleaned.transactions).catch(() => undefined);
-      repo.setKv(KV.categories, JSON.stringify(cleaned.categories)).catch(() => undefined);
-      repo.setKv(KV.settings, JSON.stringify(cleaned.settings)).catch(() => undefined);
-      repo.setKv(KV.budgets, JSON.stringify(cleaned.budgets)).catch(() => undefined);
-      repo.setKv(KV.recurring, JSON.stringify(cleaned.recurring)).catch(() => undefined);
-    }
-  }, []);
+  const importData = useCallback(
+    (raw: unknown): ImportResult => {
+      const cleaned = sanitizeAppData(raw);
+      setData(cleaned.data);
+      const repo = repoRef.current;
+      if (repo) {
+        repo
+          .replaceAll(cleaned.data.transactions)
+          .then(() => flushKv(cleaned.data))
+          .catch((err) => reportError('Импорт не сохранился в базу', err));
+      }
+      return {
+        imported: cleaned.data.transactions.length,
+        skipped: cleaned.skipped,
+        reassigned: cleaned.reassigned,
+      };
+    },
+    [flushKv, reportError],
+  );
+
+  const replaceData = useCallback(
+    (next: AppData) => {
+      const cleaned = sanitizeAppData(next);
+      setData(cleaned.data);
+      const repo = repoRef.current;
+      if (repo) {
+        repo
+          .replaceAll(cleaned.data.transactions)
+          .then(() => flushKv(cleaned.data))
+          .catch((err) => reportError('Не удалось сохранить изменения', err));
+      }
+    },
+    [flushKv, reportError],
+  );
 
   const resetData = useCallback(() => {
     const fresh = makeInitialData();
     setData(fresh);
     const repo = repoRef.current;
     if (repo) {
-      repo.replaceAll([]).catch(() => undefined);
-      repo.setKv(KV.categories, JSON.stringify(fresh.categories)).catch(() => undefined);
-      repo.setKv(KV.settings, JSON.stringify(fresh.settings)).catch(() => undefined);
-      repo.setKv(KV.budgets, JSON.stringify(fresh.budgets)).catch(() => undefined);
-      repo.setKv(KV.recurring, JSON.stringify(fresh.recurring)).catch(() => undefined);
+      repo
+        .replaceAll([])
+        .then(() => flushKv(fresh))
+        .catch((err) => reportError('Не удалось очистить базу', err));
     }
-  }, []);
+  }, [flushKv, reportError]);
 
   const value = useMemo<AppContextValue>(
     () => ({
       data,
       ready,
       backend,
+      notice,
+      dismissNotice,
       addTransaction,
       updateTransaction,
       deleteTransaction,
@@ -405,6 +441,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addRecurring,
       updateRecurring,
       deleteRecurring,
+      importData,
       replaceData,
       resetData,
     }),
@@ -412,6 +449,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       data,
       ready,
       backend,
+      notice,
+      dismissNotice,
       addTransaction,
       updateTransaction,
       deleteTransaction,
@@ -423,6 +462,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addRecurring,
       updateRecurring,
       deleteRecurring,
+      importData,
       replaceData,
       resetData,
     ],
@@ -435,4 +475,42 @@ export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp должен использоваться внутри AppProvider');
   return ctx;
+}
+
+/** Только действия — удобно для компонентов, которым не нужны данные. */
+export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backend' | 'notice'> {
+  const {
+    dismissNotice,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    updateSettings,
+    setBudget,
+    addRecurring,
+    updateRecurring,
+    deleteRecurring,
+    importData,
+    replaceData,
+    resetData,
+  } = useApp();
+  return {
+    dismissNotice,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    updateSettings,
+    setBudget,
+    addRecurring,
+    updateRecurring,
+    deleteRecurring,
+    importData,
+    replaceData,
+    resetData,
+  };
 }

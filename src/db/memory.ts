@@ -28,6 +28,11 @@ export function createMemoryRepository(): TxRepository {
     async replaceAll(txs) {
       rows = [...txs];
     },
+    async reassignCategory(fromId, toId) {
+      rows = rows.map((row) =>
+        row.categoryId === fromId ? { ...row, categoryId: toId } : row,
+      );
+    },
     async getKv(key) {
       return kv.get(key) ?? null;
     },

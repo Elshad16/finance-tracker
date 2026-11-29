@@ -70,7 +70,7 @@ export function SettingsScreen({
   onOpenBudgets: () => void;
   onOpenRecurring: () => void;
 }) {
-  const { data, updateSettings, replaceData, resetData } = useApp();
+  const { data, updateSettings, importData, resetData } = useApp();
   const { mode, setMode } = useTheme();
   const [showTime, setShowTime] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -136,7 +136,19 @@ export function SettingsScreen({
           { text: 'Отмена', style: 'cancel' },
           {
             text: 'Импортировать',
-            onPress: () => replaceData(imported),
+            onPress: () => {
+              const result = importData(imported);
+              const parts = [`Загружено операций: ${result.imported}.`];
+              if (result.skipped > 0) {
+                parts.push(`Пропущено некорректных записей: ${result.skipped}.`);
+              }
+              if (result.reassigned > 0) {
+                parts.push(
+                  `Перенесено в другую категорию: ${result.reassigned}.`,
+                );
+              }
+              Alert.alert('Импорт завершён', parts.join('\n'));
+            },
           },
         ],
       );

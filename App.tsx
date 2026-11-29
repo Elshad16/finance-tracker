@@ -29,7 +29,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: IconName }> = [
 ];
 
 function Shell() {
-  const { ready } = useApp();
+  const { ready, notice, dismissNotice } = useApp();
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<TabKey>('home');
@@ -56,6 +56,12 @@ function Shell() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
+
+      {notice ? (
+        <Pressable onPress={dismissNotice} style={styles.notice}>
+          <Text style={styles.noticeText}>{notice}</Text>
+        </Pressable>
+      ) : null}
 
       <View style={{ flex: 1 }}>
         {tab === 'home' ? (
@@ -211,4 +217,17 @@ const styles = themedStyles((colors) => ({
     bottom: 0,
     backgroundColor: colors.bg,
   },
+  notice: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.lg,
+    bottom: 96,
+    zIndex: 100,
+    elevation: 12,
+    backgroundColor: colors.danger,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  noticeText: { color: colors.white, fontSize: 13, fontWeight: '600' },
 }));

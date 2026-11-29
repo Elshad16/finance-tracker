@@ -8,6 +8,8 @@ export interface TxRepository {
   update(tx: Transaction): Promise<void>;
   remove(id: string): Promise<void>;
   replaceAll(txs: Transaction[]): Promise<void>;
+  /** Переносит операции из одной категории в другую (при удалении категории). */
+  reassignCategory(fromId: string, toId: string): Promise<void>;
   getKv(key: string): Promise<string | null>;
   setKv(key: string, value: string): Promise<void>;
 }

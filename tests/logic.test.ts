@@ -1,0 +1,381 @@
+import { createMemoryRepository } from '../src/db/memory';
+import {
+  amountMatcher,
+  formatCompact,
+  formatNumber,
+  parseAmountInput,
+  roundMoney,
+  toBase,
+} from '../src/lib/money';
+import {
+  addMonthsKey,
+  daysInMonth,
+  firstWeekdayOffset,
+  lastMonthKeys,
+  monthKeyOf,
+  monthTitle,
+  parseISODate,
+  toISODate,
+} from '../src/lib/date';
+import {
+  byCategory,
+  filterByMonth,
+  groupByDay,
+  monthlySeries,
+  totalsOf,
+} from '../src/lib/selectors';
+import { defaultCategories, makeInitialData } from '../src/lib/defaults';
+import {
+  budgetProgress,
+  categoriesWithoutBudget,
+  spentByCategory,
+} from '../src/lib/budgets';
+import { applyRecurring } from '../src/lib/recurring';
+import { isRatesStale, mergeRates } from '../src/lib/rates';
+import { sanitizeAppData } from '../src/store/sanitize';
+import type { Category, CurrencyDef, RecurringRule, Transaction } from '../src/types';
+
+const cats = defaultCategories();
+const food = cats.find((c) => c.name === 'Продукты') as Category;
+const salary = cats.find((c) => c.name === 'Зарплата') as Category;
+const cafe = cats.find((c) => c.name === 'Кафе и рестораны') as Category;
+
+const txs: Transaction[] = [
+  { id: '1', type: 'income', amount: 500000, currency: 'KZT', rate: 1, categoryId: salary.id, date: '2026-11-01', note: '', createdAt: 1 },
+  { id: '2', type: 'expense', amount: 20000, currency: 'KZT', rate: 1, categoryId: food.id, date: '2026-11-02', note: '', createdAt: 2 },
+  { id: '3', type: 'expense', amount: 100, currency: 'USD', rate: 500, categoryId: food.id, date: '2026-11-03', note: '', createdAt: 3 },
+  { id: '4', type: 'expense', amount: 3000, currency: 'KZT', rate: 1, categoryId: cafe.id, date: '2026-10-15', note: '', createdAt: 4 },
+];
+
+describe('деньги', () => {
+  it('группирует тысячи', () => {
+    expect(formatNumber(1234567)).toBe('1\u00A0234\u00A0567');
+  });
+
+  it('добавляет копейки', () => {
+    expect(formatNumber(1234.5)).toBe('1\u00A0234,50');
+  });
+
+  it('форматирует ноль', () => {
+    expect(formatNumber(0)).toBe('0');
+  });
+
+  it('форматирует отрицательные', () => {
+    expect(formatNumber(-1500)).toBe('\u22121\u00A0500');
+  });
+
+  it('парсит ввод с пробелом и запятой', () => {
+    expect(parseAmountInput('1 250,5')).toBe(1250.5);
+    expect(parseAmountInput('12.25')).toBe(12.25);
+    expect(parseAmountInput('')).toBe(0);
+  });
+
+  it('переводит в базовую валюту', () => {
+    expect(toBase(100, 540)).toBe(54000);
+    expect(toBase(100, 0)).toBe(100);
+  });
+
+  it('форматирует компактно', () => {
+    expect(formatCompact(1500000)).toMatch(/1,5.*млн/);
+    expect(formatCompact(25000)).toMatch(/25.*тыс/);
+  });
+
+  it('округляет до копеек без float-хвостов', () => {
+    expect(roundMoney(0.1 + 0.2)).toBe(0.3);
+    expect(roundMoney(1234.5678)).toBe(1234.57);
+  });
+});
+
+describe('даты', () => {
+  it('выделяет месяц из ISO', () => {
+    expect(monthKeyOf('2026-11-28')).toBe('2026-11');
+  });
+
+  it('переходит между годами', () => {
+    expect(addMonthsKey('2026-01', -1)).toBe('2025-12');
+    expect(addMonthsKey('2026-12', 1)).toBe('2027-01');
+  });
+
+  it('название месяца по-русски', () => {
+    expect(monthTitle('2026-11')).toBe('Ноябрь 2026');
+  });
+
+  it('знает длину месяца и високосный год', () => {
+    expect(daysInMonth('2026-02')).toBe(28);
+    expect(daysInMonth('2028-02')).toBe(29);
+    expect(daysInMonth('2026-11')).toBe(30);
+  });
+
+  it('считает сдвиг первого дня недели', () => {
+    expect(firstWeekdayOffset('2026-11')).toBe(6);
+  });
+
+  it('не сдвигает дату часовым поясом', () => {
+    const d = parseISODate('2026-11-28');
+    expect(d.getDate()).toBe(28);
+    expect(d.getMonth()).toBe(10);
+    expect(toISODate(d)).toBe('2026-11-28');
+  });
+
+  it('строит список последних месяцев', () => {
+    expect(lastMonthKeys('2026-03', 3)).toEqual(['2026-01', '2026-02', '2026-03']);
+  });
+});
+
+describe('селекторы', () => {
+  it('считает итоги с конвертацией валют', () => {
+    const t = totalsOf(txs);
+    expect(t.income).toBe(500000);
+    expect(t.expense).toBe(73000);
+    expect(t.balance).toBe(427000);
+  });
+
+  it('фильтрует по месяцу', () => {
+    expect(filterByMonth(txs, '2026-11')).toHaveLength(3);
+  });
+
+  it('строит ряд по месяцам', () => {
+    const series = monthlySeries(txs, ['2026-10', '2026-11']);
+    expect(series[0].expense).toBe(3000);
+    expect(series[1].expense).toBe(70000);
+    expect(series[1].income).toBe(500000);
+  });
+
+  it('считает доли категорий', () => {
+    const slices = byCategory(txs, 'expense', cats);
+    expect(slices).toHaveLength(2);
+    expect(slices[0].categoryId).toBe(food.id);
+    expect(slices[0].total).toBe(70000);
+    expect(slices[1].total).toBe(3000);
+    expect(slices[0].count).toBe(2);
+    expect(slices[0].share + slices[1].share).toBeCloseTo(1, 9);
+    expect(slices[0].share).toBeCloseTo(70000 / 73000, 9);
+  });
+
+  it('за ноябрь остаётся одна категория', () => {
+    const slices = byCategory(filterByMonth(txs, '2026-11'), 'expense', cats);
+    expect(slices).toHaveLength(1);
+    expect(slices[0].total).toBe(70000);
+    expect(slices[0].share).toBe(1);
+  });
+
+  it('группирует по дням по убыванию', () => {
+    const groups = groupByDay(filterByMonth(txs, '2026-11'));
+    expect(groups.map((g) => g.date)).toEqual([
+      '2026-11-03',
+      '2026-11-02',
+      '2026-11-01',
+    ]);
+    expect(groups[0].totals.expense).toBe(50000);
+  });
+
+  it('пересчёт при смене базовой валюты сохраняет суммы', () => {
+    const factor = 500;
+    const migrated = txs.map((t) => ({ ...t, rate: t.rate / factor }));
+    txs.forEach((tx, i) => {
+      expect((tx.amount * tx.rate) / factor).toBeCloseTo(
+        migrated[i].amount * migrated[i].rate,
+        9,
+      );
+    });
+  });
+});
+
+describe('стартовые данные', () => {
+  it('создаёт категории и валюты', () => {
+    const init = makeInitialData();
+    expect(init.categories.length).toBeGreaterThanOrEqual(20);
+    expect(init.settings.currencies.length).toBeGreaterThanOrEqual(10);
+    expect(init.settings.baseCurrency).toBe('KZT');
+    expect(init.settings.currencies.find((c) => c.code === 'KZT')?.rate).toBe(1);
+  });
+
+  it('у каждой категории есть иконка и цвет', () => {
+    for (const category of defaultCategories()) {
+      expect(category.icon.length).toBeGreaterThan(0);
+      expect(category.color.startsWith('#')).toBe(true);
+    }
+  });
+});
+
+describe('бюджеты', () => {
+  it('считает расходы месяца по категориям', () => {
+    const spent = spentByCategory(txs, '2026-11');
+    expect(spent[food.id]).toBe(70000);
+    expect(spent[cafe.id]).toBeUndefined();
+  });
+
+  it('показывает перерасход и остаток', () => {
+    const [item] = budgetProgress(txs, { [food.id]: 50000 }, '2026-11', cats);
+    expect(item.spent).toBe(70000);
+    expect(item.remaining).toBe(-20000);
+    expect(item.over).toBe(true);
+    expect(item.ratio).toBeCloseTo(1.4, 9);
+  });
+
+  it('предупреждает при 80%', () => {
+    const [item] = budgetProgress(txs, { [food.id]: 80000 }, '2026-11', cats);
+    expect(item.warning).toBe(true);
+    expect(item.over).toBe(false);
+  });
+
+  it('исключает категории с заданным лимитом', () => {
+    const left = categoriesWithoutBudget(cats, { [food.id]: 1000 });
+    expect(left.every((c) => c.type === 'expense')).toBe(true);
+    expect(left.some((c) => c.id === food.id)).toBe(false);
+  });
+});
+
+describe('регулярные операции', () => {
+  const rule: RecurringRule = {
+    id: 'r1',
+    type: 'expense',
+    amount: 50000,
+    currency: 'KZT',
+    rate: 1,
+    categoryId: food.id,
+    note: 'аренда',
+    dayOfMonth: 5,
+    enabled: true,
+    lastAppliedMonth: null,
+  };
+
+  it('создаёт операцию, когда день наступил', () => {
+    const result = applyRecurring([rule], '2026-11-10');
+    expect(result.created).toHaveLength(1);
+    expect(result.created[0].date).toBe('2026-11-05');
+    expect(result.created[0].amount).toBe(50000);
+    expect(result.rules[0].lastAppliedMonth).toBe('2026-11');
+  });
+
+  it('не дублирует операцию в том же месяце', () => {
+    const first = applyRecurring([rule], '2026-11-10');
+    const second = applyRecurring(first.rules, '2026-11-20');
+    expect(second.created).toHaveLength(0);
+  });
+
+  it('ждёт назначенного дня', () => {
+    expect(applyRecurring([rule], '2026-11-03').created).toHaveLength(0);
+  });
+
+  it('не срабатывает выключенным', () => {
+    expect(
+      applyRecurring([{ ...rule, enabled: false }], '2026-11-10').created,
+    ).toHaveLength(0);
+  });
+
+  it('работает в коротком месяце', () => {
+    const result = applyRecurring([{ ...rule, dayOfMonth: 28 }], '2026-02-28');
+    expect(result.created).toHaveLength(1);
+    expect(result.created[0].date).toBe('2026-02-28');
+  });
+});
+
+describe('поиск по сумме', () => {
+  it('ищет по началу числа', () => {
+    const match = amountMatcher('120')!;
+    expect(match(120)).toBe(true);
+    expect(match(120.5)).toBe(true);
+    expect(match(1200)).toBe(true);
+    expect(match(-120)).toBe(true);
+    expect(match(20)).toBe(false);
+  });
+
+  it('понимает диапазон', () => {
+    const match = amountMatcher('100-500')!;
+    expect(match(100)).toBe(true);
+    expect(match(250.5)).toBe(true);
+    expect(match(500)).toBe(true);
+    expect(match(99)).toBe(false);
+    expect(match(501)).toBe(false);
+  });
+
+  it('понимает запятую', () => {
+    const match = amountMatcher('12,5')!;
+    expect(match(12.5)).toBe(true);
+    expect(match(12)).toBe(false);
+  });
+
+  it('не считает суммой текст', () => {
+    expect(amountMatcher('кофе')).toBeNull();
+    expect(amountMatcher('')).toBeNull();
+  });
+});
+
+describe('курсы валют', () => {
+  it('пересчитывает курс из ответа API', () => {
+    const currencies: CurrencyDef[] = [
+      { code: 'KZT', symbol: '₸', name: 'Тенге', rate: 1 },
+      { code: 'USD', symbol: '$', name: 'Доллар', rate: 1 },
+      { code: 'EUR', symbol: '€', name: 'Евро', rate: 1 },
+    ];
+    const merged = mergeRates(currencies, {
+      base: 'KZT',
+      rates: { KZT: 1, USD: 0.00185 },
+      updatedAt: new Date().toISOString(),
+    });
+    expect(merged[1].rate).toBeCloseTo(1 / 0.00185, 6);
+    expect(merged[2].rate).toBe(1);
+    expect(merged[0].rate).toBe(1);
+  });
+
+  it('определяет устаревание', () => {
+    expect(isRatesStale(undefined)).toBe(true);
+    expect(isRatesStale(new Date().toISOString())).toBe(false);
+    expect(isRatesStale('2020-01-01T00:00:00.000Z')).toBe(true);
+  });
+});
+
+describe('импорт и проверка данных', () => {
+  it('отбрасывает некорректные операции', () => {
+    const result = sanitizeAppData({
+      transactions: [
+        ...txs,
+        { id: 'bad', type: 'expense', amount: 'много' },
+        { id: 'nodate', type: 'expense', amount: 100, categoryId: food.id },
+        null,
+      ],
+      categories: cats,
+    });
+    expect(result.data.transactions).toHaveLength(txs.length);
+    expect(result.skipped).toBe(3);
+  });
+
+  it('переназначает операции с неизвестной категорией', () => {
+    const result = sanitizeAppData({
+      transactions: [
+        { ...txs[1], id: 'orphan', categoryId: 'deleted-category' },
+      ],
+      categories: cats,
+    });
+    expect(result.data.transactions).toHaveLength(1);
+    expect(result.reassigned).toBe(1);
+    expect(result.data.transactions[0].categoryId).not.toBe('deleted-category');
+    expect(
+      cats.some((c) => c.id === result.data.transactions[0].categoryId),
+    ).toBe(true);
+  });
+
+  it('устойчив к мусору вместо данных', () => {
+    const result = sanitizeAppData('не бэкап');
+    expect(result.data.transactions).toHaveLength(0);
+    expect(result.data.categories.length).toBeGreaterThan(0);
+  });
+});
+
+describe('репозиторий в памяти', () => {
+  it('переносит операции при удалении категории', async () => {
+    const repo = createMemoryRepository();
+    await repo.insert(txs[1]);
+    await repo.reassignCategory(food.id, cafe.id);
+    const rows = await repo.all();
+    expect(rows[0].categoryId).toBe(cafe.id);
+  });
+
+  it('заменяет всё содержимое атомарно', async () => {
+    const repo = createMemoryRepository();
+    await repo.insert(txs[0]);
+    await repo.replaceAll(txs.slice(1));
+    expect(await repo.all()).toHaveLength(3);
+  });
+});

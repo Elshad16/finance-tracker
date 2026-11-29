@@ -115,23 +115,35 @@ export const sqliteRepository: TxRepository = {
 
   async replaceAll(txs) {
     const opened = await db();
-    await opened.execAsync('DELETE FROM transactions');
-    for (const tx of txs) {
-      await opened.runAsync(
-        `INSERT OR REPLACE INTO transactions
-           (id, type, amount, currency, rate, category_id, date, note, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        tx.id,
-        tx.type,
-        tx.amount,
-        tx.currency,
-        tx.rate,
-        tx.categoryId,
-        tx.date,
-        tx.note,
-        tx.createdAt,
-      );
-    }
+    // Всё или ничего: при сбое посреди импорта старая база останется целой.
+    await opened.withTransactionAsync(async () => {
+      await opened.execAsync('DELETE FROM transactions');
+      for (const tx of txs) {
+        await opened.runAsync(
+          `INSERT OR REPLACE INTO transactions
+             (id, type, amount, currency, rate, category_id, date, note, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          tx.id,
+          tx.type,
+          tx.amount,
+          tx.currency,
+          tx.rate,
+          tx.categoryId,
+          tx.date,
+          tx.note,
+          tx.createdAt,
+        );
+      }
+    });
+  },
+
+  async reassignCategory(fromId, toId) {
+    const opened = await db();
+    await opened.runAsync(
+      'UPDATE transactions SET category_id = ? WHERE category_id = ?',
+      toId,
+      fromId,
+    );
   },
 
   async getKv(key) {
