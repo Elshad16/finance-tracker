@@ -7,6 +7,6 @@ export function categoryName(category?: Category | null): string {
   return category.nameKey ? t(category.nameKey) : category.name;
 }
 
-export function currencyName(currency: CurrencyDef): string {
+export function currencyName(currency: Pick<CurrencyDef, 'name' | 'nameKey'>): string {
   return currency.nameKey ? t(currency.nameKey) : currency.name;
 }

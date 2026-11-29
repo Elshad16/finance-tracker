@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
+import { t } from '../i18n';
 import type { AppData } from '../types';
 
 interface BackupFile {
@@ -43,7 +44,7 @@ export async function pickBackupFile(): Promise<AppData> {
   });
   if (result.canceled) throw new Error('CANCELED');
   const asset = result.assets?.[0];
-  if (!asset) throw new Error('Файл не выбран');
+  if (!asset) throw new Error(t('backup.noFile'));
 
   const text = await FileSystem.readAsStringAsync(asset.uri);
   const parsed: unknown = JSON.parse(text);
@@ -57,7 +58,7 @@ export async function pickBackupFile(): Promise<AppData> {
     !Array.isArray(data.categories) ||
     !data.settings
   ) {
-    throw new Error('Файл не похож на резервную копию приложения');
+    throw new Error(t('backup.invalid'));
   }
   return data;
 }

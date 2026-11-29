@@ -15,6 +15,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Divider } from '../components/ui';
+import { useT } from '../i18n';
+import { currencyName } from '../i18n/labels';
 import { CURRENCY_CATALOG } from '../lib/defaults';
 import { formatNumber, parseAmountInput } from '../lib/money';
 import { fetchRates, formatRatesUpdatedAt, mergeRates } from '../lib/rates';
@@ -25,6 +27,7 @@ import type { CurrencyDef } from '../types';
 
 export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
   const { data, replaceData } = useApp();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState<CurrencyDef | null>(null);
@@ -64,7 +67,7 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
     if (!editing) return;
     const value = parseAmountInput(rateInput);
     if (!(value > 0)) {
-      Alert.alert('Неверный курс', 'Курс должен быть больше нуля.');
+      Alert.alert(t('currenciesScreen.invalidRateTitle'), t('currenciesScreen.invalidRateText'));
       return;
     }
     replaceData({
@@ -81,13 +84,13 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
 
   const removeCurrency = (code: string) => {
     if (code === data.settings.baseCurrency) {
-      Alert.alert('Нельзя удалить', 'Сначала выберите другую базовую валюту.');
+      Alert.alert(t('currenciesScreen.cannotDeleteTitle'), t('currenciesScreen.cannotDeleteText'));
       return;
     }
-    Alert.alert('Удалить валюту?', `${code} исчезнет из списка выбора.`, [
-      { text: 'Отмена', style: 'cancel' },
+    Alert.alert(t('currenciesScreen.deleteTitle'), t('currenciesScreen.deleteText', { code }), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Удалить',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () =>
           replaceData({
@@ -110,11 +113,14 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
         ...data,
         settings: { ...data.settings, currencies, ratesUpdatedAt: snapshot.updatedAt },
       });
-      Alert.alert('Готово', `Курсы обновлены по базе ${base.code}.`);
+      Alert.alert(
+        t('currenciesScreen.updatedTitle'),
+        t('currenciesScreen.updatedText', { code: base.code }),
+      );
     } catch (err) {
       Alert.alert(
-        'Не удалось обновить',
-        `Проверьте интернет и попробуйте снова.\n\n${String(err).slice(0, 120)}`,
+        t('currenciesScreen.updateFailedTitle'),
+        `${t('currenciesScreen.updateFailedText')}\n\n${String(err).slice(0, 120)}`,
       );
     } finally {
       setRefreshing(false);
@@ -125,11 +131,11 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
     <View style={styles.root}>
       <View style={styles.header}>
         <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ Назад</Text>
+          <Text style={styles.back}>‹ {t('common.back')}</Text>
         </Pressable>
-        <Text style={styles.title}>Валюты</Text>
+        <Text style={styles.title}>{t('currenciesScreen.title')}</Text>
         <Pressable onPress={() => setAdding(true)} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.add}>+ Добавить</Text>
+          <Text style={styles.add}>{t('currenciesScreen.addAction')}</Text>
         </Pressable>
       </View>
 
@@ -138,19 +144,18 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.baseCard}>
-          <Text style={styles.baseLabel}>Базовая валюта</Text>
+          <Text style={styles.baseLabel}>{t('currenciesScreen.base')}</Text>
           <Text style={styles.baseValue}>
             {base.code} · {base.symbol}
           </Text>
-          <Text style={styles.baseHint}>
-            Все суммы в приложении показываются в этой валюте. Нажмите на валюту ниже,
-            чтобы сделать её базовой — курсы и операции пересчитаются автоматически.
-          </Text>
+          <Text style={styles.baseHint}>{t('currenciesScreen.hint')}</Text>
           <Text style={styles.ratesUpdated}>
-            Курсы обновлены: {formatRatesUpdatedAt(data.settings.ratesUpdatedAt)}
+            {t('currenciesScreen.updatedAt', {
+              date: formatRatesUpdatedAt(data.settings.ratesUpdatedAt),
+            })}
           </Text>
           <Button
-            title={refreshing ? 'Обновляем…' : 'Обновить курсы онлайн'}
+            title={refreshing ? t('currenciesScreen.refreshing') : t('currenciesScreen.refresh')}
             variant="ghost"
             loading={refreshing}
             onPress={refreshOnline}
@@ -158,7 +163,7 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
           />
         </View>
 
-        <Text style={styles.section}>Курсы к {base.code}</Text>
+        <Text style={styles.section}>{t('currenciesScreen.ratesTo', { code: base.code })}</Text>
 
         <View style={styles.listCard}>
           {data.settings.currencies.map((c, i) => {
@@ -179,10 +184,10 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.code}>
                       {c.code}
-                      {isBase ? '  · базовая' : ''}
+                      {isBase ? `  ${t('currenciesScreen.baseSuffix')}` : ''}
                     </Text>
                     <Text style={styles.name} numberOfLines={1}>
-                      {c.name}
+                      {currencyName(c)}
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
@@ -200,10 +205,7 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
             );
           })}
         </View>
-        <Text style={styles.hint}>
-          Нажмите на валюту — изменить курс. Звёздочка — сделать базовой. Долгое нажатие —
-          удалить.
-        </Text>
+        <Text style={styles.hint}>{t('currenciesScreen.listHint')}</Text>
       </ScrollView>
 
       <Modal
@@ -216,10 +218,16 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
         <Pressable style={styles.backdrop} onPress={() => setEditing(null)}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.sheetTitle}>
-              Курс {editing?.code} к {base.code}
+              {t('currenciesScreen.rateTitle', {
+                code: editing?.code ?? '',
+                base: base.code,
+              })}
             </Text>
             <Text style={styles.sheetHint}>
-              Сколько {base.code} стоит 1 {editing?.code}
+              {t('currenciesScreen.rateHint', {
+                code: editing?.code ?? '',
+                base: base.code,
+              })}
             </Text>
             <TextInput
               value={rateInput}
@@ -229,10 +237,14 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
               placeholder="0"
               placeholderTextColor={colors.textMuted}
             />
-            <Button title="Сохранить" onPress={saveRate} style={{ marginTop: spacing.lg }} />
+            <Button
+              title={t('currenciesScreen.save')}
+              onPress={saveRate}
+              style={{ marginTop: spacing.lg }}
+            />
             {editing && editing.code !== base.code ? (
               <Button
-                title="Удалить валюту"
+                title={t('currenciesScreen.deleteCurrency')}
                 variant="ghost"
                 onPress={() => {
                   const code = editing.code;
@@ -257,11 +269,11 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
         <Pressable style={styles.backdropBottom} onPress={() => setAdding(false)}>
           <Pressable style={styles.sheetBottom} onPress={(e) => e.stopPropagation()}>
             <View style={styles.handle} />
-            <Text style={styles.sheetTitle}>Добавить валюту</Text>
+            <Text style={styles.sheetTitle}>{t('currenciesScreen.addTitle')}</Text>
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Поиск валюты"
+              placeholder={t('currenciesScreen.search')}
               placeholderTextColor={colors.textMuted}
               style={styles.search}
             />
@@ -293,13 +305,13 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.code}>{item.code}</Text>
-                    <Text style={styles.name}>{item.name}</Text>
+                    <Text style={styles.name}>{currencyName(item)}</Text>
                   </View>
                   <Text style={styles.plus}>+</Text>
                 </Pressable>
               )}
               ListEmptyComponent={
-                <Text style={styles.empty}>Все валюты из каталога уже добавлены</Text>
+                <Text style={styles.empty}>{t('currenciesScreen.allAdded')}</Text>
               }
             />
           </Pressable>
