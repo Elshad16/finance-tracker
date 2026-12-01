@@ -91,4 +91,33 @@ describe('Приложение «Финансы»', () => {
     await fireEvent.press(view.getByText('Тёмная'));
     expect(colors.bg).toBe(darkPalette.bg);
   });
+
+  it('открывает экран целей, создаёт цель и пополняет её', async () => {
+    const view = await render(<App />);
+    await view.findByText('Мои финансы', {}, FIND);
+
+    await fireEvent.press(view.getByText('Поставьте цель'));
+    expect(await view.findByText('Пока нет целей', {}, FIND)).toBeTruthy();
+
+    await fireEvent.press(view.getByText('+ Цель'));
+    await fireEvent.changeText(
+      await view.findByPlaceholderText('Например, Ноутбук', {}, FIND),
+      'Отпуск',
+    );
+    await fireEvent.changeText(view.getByPlaceholderText('0'), '100000');
+    await fireEvent.press(view.getByText('Сохранить'));
+
+    expect(await view.findByText('Отпуск', {}, FIND)).toBeTruthy();
+
+    await fireEvent.press(view.getByText('+ Пополнить'));
+    await fireEvent.changeText(await view.findByPlaceholderText('0', {}, FIND), '100000');
+    await fireEvent.press(view.getByText('Сохранить'));
+
+    const badges = await view.findAllByText('Достигнута', {}, FIND);
+    expect(badges.length).toBeGreaterThan(0);
+    expect(view.getByText('Достигнуто 1 из 1')).toBeTruthy();
+
+    await fireEvent.press(view.getByText('‹ Назад'));
+    expect(await view.findByText('Ближайшая цель: Отпуск', {}, FIND)).toBeTruthy();
+  });
 });

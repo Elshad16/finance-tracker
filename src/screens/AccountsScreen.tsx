@@ -37,8 +37,15 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
   );
   const base = data.settings.baseCurrency;
   const total = useMemo(
-    () => totalBalanceInBase(data.accounts, data.transactions, data.transfers, rates),
-    [data.accounts, data.transactions, data.transfers, rates],
+    () =>
+      totalBalanceInBase(
+        data.accounts,
+        data.transactions,
+        data.transfers,
+        rates,
+        data.goals,
+      ),
+    [data.accounts, data.transactions, data.transfers, rates, data.goals],
   );
 
   const [editing, setEditing] = useState<Account | null>(null);
@@ -93,6 +100,7 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
               data.transactions,
               data.transfers,
               rates,
+              data.goals,
             );
             return (
               <Pressable

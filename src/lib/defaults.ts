@@ -110,6 +110,7 @@ export function makeInitialData(): AppData {
     recurring: [],
     accounts: [defaultAccount('KZT')],
     transfers: [],
+    goals: [],
   };
 }
 

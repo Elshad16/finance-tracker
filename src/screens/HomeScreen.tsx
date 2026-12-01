@@ -9,12 +9,15 @@ import { categoryName } from '../i18n/labels';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
 import { EmptyState, SectionTitle } from '../components/ui';
+import { ratesFromCurrencies } from '../lib/accounts';
 import { budgetProgress } from '../lib/budgets';
 import { currentMonthKey, monthTitle, todayISO } from '../lib/date';
+import { goalsSummary } from '../lib/goals';
 import { formatMoney, formatNumber } from '../lib/money';
 import {
   baseCurrencyOf,
   categoryOf,
+  currencyByCode,
   filterByMonth,
   sortByDateDesc,
   totalsOf,
@@ -32,6 +35,7 @@ export function HomeScreen({
   onOpenTx,
   onOpenAll,
   onOpenBudgets,
+  onOpenGoals,
 }: {
   monthKey: string;
   onChangeMonth: (key: string) => void;
@@ -39,6 +43,7 @@ export function HomeScreen({
   onOpenTx: (tx: Transaction) => void;
   onOpenAll: () => void;
   onOpenBudgets: () => void;
+  onOpenGoals: () => void;
 }) {
   const { data, updateSettings } = useApp();
   const { t } = useT();
@@ -69,6 +74,14 @@ export function HomeScreen({
     () =>
       budgetProgress(data.transactions, data.budgets, monthKey, data.categories).slice(0, 3),
     [data.transactions, data.budgets, data.categories, monthKey],
+  );
+  const rates = useMemo(
+    () => ratesFromCurrencies(data.settings.currencies),
+    [data.settings.currencies],
+  );
+  const goalsInfo = useMemo(
+    () => goalsSummary(data.goals, rates, base.code),
+    [data.goals, rates, base.code],
   );
 
   const todayExpenses = useMemo(
@@ -263,6 +276,67 @@ export function HomeScreen({
             </View>
           </>
         ) : null}
+
+        <SectionTitle action={t('home.allLink')} onAction={onOpenGoals}>
+          {t('home.goals')}
+        </SectionTitle>
+        <Pressable
+          onPress={onOpenGoals}
+          style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+        >
+          {goalsInfo.totalCount === 0 ? (
+            <View style={styles.goalsEmptyRow}>
+              <Text style={styles.goalsEmptyEmoji}>🎯</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.goalsEmptyTitle}>{t('home.goalsEmptyTitle')}</Text>
+                <Text style={styles.goalsEmptyText}>{t('home.goalsEmptyText')}</Text>
+              </View>
+              <Icon name="chevronRight" size={18} color={colors.textMuted} />
+            </View>
+          ) : (
+            <View style={styles.goalsCardBody}>
+              <View style={styles.budgetTop}>
+                <Text style={styles.budgetName}>
+                  {t('goals.summaryOf', {
+                    saved: inDisplay(goalsInfo.totalSavedBase),
+                    target: inDisplay(goalsInfo.totalTargetBase),
+                  })}
+                </Text>
+                <Text style={styles.goalsPercent}>
+                  {formatNumber(goalsInfo.progress * 100, 0)}%
+                </Text>
+              </View>
+              <View style={styles.budgetTrack}>
+                <View
+                  style={[
+                    styles.budgetFill,
+                    {
+                      width: `${goalsInfo.totalSavedBase > 0 ? Math.max(goalsInfo.progress * 100, 2) : 0}%`,
+                      backgroundColor:
+                        goalsInfo.progress >= 1 ? colors.income : colors.primary,
+                    },
+                  ]}
+                />
+              </View>
+              {goalsInfo.featured ? (
+                <View style={styles.featuredGoalRow}>
+                  <Text style={styles.featuredEmoji}>{goalsInfo.featured.goal.emoji}</Text>
+                  <Text style={styles.featuredName} numberOfLines={1}>
+                    {t('home.goalsNearest', { name: goalsInfo.featured.goal.name })}
+                  </Text>
+                  <Text style={styles.featuredAmount}>
+                    {goalsInfo.featured.reached
+                      ? t('goals.reachedBadge')
+                      : formatMoney(
+                          goalsInfo.featured.saved,
+                          currencyByCode(data.settings, goalsInfo.featured.goal.currency),
+                        )}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </Pressable>
 
         <View style={styles.listHeader}>
           <Text style={styles.listTitle}>{t('home.operations')}</Text>
@@ -486,4 +560,27 @@ const styles = themedStyles((colors) => ({
   },
   budgetFill: { height: 5, borderRadius: 3 },
   budgetMeta: { color: colors.textMuted, fontSize: 11, marginTop: 5, marginBottom: spacing.sm },
+  goalsEmptyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  goalsEmptyEmoji: { fontSize: 22 },
+  goalsEmptyTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  goalsEmptyText: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  goalsCardBody: { paddingBottom: spacing.sm },
+  goalsPercent: { color: colors.primaryHi, fontSize: 13, fontWeight: '700' },
+  featuredGoalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSoft,
+  },
+  featuredEmoji: { fontSize: 14 },
+  featuredName: { color: colors.textDim, fontSize: 12, flex: 1 },
+  featuredAmount: { color: colors.text, fontSize: 12, fontWeight: '700' },
 }));

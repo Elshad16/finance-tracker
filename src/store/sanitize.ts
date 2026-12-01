@@ -4,6 +4,8 @@ import type {
   AppData,
   Account,
   Category,
+  Goal,
+  GoalContribution,
   RecurringRule,
   Settings,
   Transaction,
@@ -107,6 +109,55 @@ export function sanitizeTransfers(raw: unknown, accountIds: Set<string>): Transf
   );
 }
 
+export function sanitizeGoals(raw: unknown, accountIds: Set<string>): Goal[] {
+  if (!Array.isArray(raw)) return [];
+  const goals: Goal[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const g = item as Partial<Goal>;
+    if (typeof g.id !== 'string' || g.id.length === 0) continue;
+    if (typeof g.name !== 'string' || g.name.trim().length === 0) continue;
+    if (typeof g.targetAmount !== 'number' || !Number.isFinite(g.targetAmount) || g.targetAmount <= 0) {
+      continue;
+    }
+
+    const rawContribs = Array.isArray(g.contributions) ? g.contributions : [];
+    const contributions: GoalContribution[] = [];
+    rawContribs.forEach((cItem, index) => {
+      if (!cItem || typeof cItem !== 'object') return;
+      const c = cItem as Partial<GoalContribution>;
+      if (typeof c.amount !== 'number' || !Number.isFinite(c.amount) || c.amount === 0) return;
+      if (typeof c.date !== 'string' || !ISO_DATE.test(c.date)) return;
+      contributions.push({
+        id: typeof c.id === 'string' && c.id.length > 0 ? c.id : `${g.id}_c_${index}`,
+        amount: c.amount,
+        date: c.date,
+        accountId:
+          typeof c.accountId === 'string' && accountIds.has(c.accountId)
+            ? c.accountId
+            : undefined,
+        note: typeof c.note === 'string' ? c.note : '',
+        createdAt:
+          typeof c.createdAt === 'number' && Number.isFinite(c.createdAt)
+            ? c.createdAt
+            : undefined,
+      });
+    });
+
+    goals.push({
+      id: g.id,
+      name: g.name.trim(),
+      emoji: typeof g.emoji === 'string' && g.emoji ? g.emoji : '🎯',
+      color: typeof g.color === 'string' && normalizeHex(g.color) ? (normalizeHex(g.color) as string) : '#4F46E5',
+      targetAmount: g.targetAmount,
+      currency: typeof g.currency === 'string' && g.currency ? g.currency : 'KZT',
+      deadline: typeof g.deadline === 'string' && ISO_DATE.test(g.deadline) ? g.deadline : undefined,
+      contributions,
+    });
+  }
+  return goals;
+}
+
 /** Приводит произвольный объект к валидной операции или отбрасывает его. */
 export function normalizeTransaction(raw: unknown): Transaction | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -200,6 +251,7 @@ export function sanitizeAppData(raw: unknown): CleanResult {
       recurring: sanitizeRecurring(obj.recurring),
       accounts,
       transfers: sanitizeTransfers(obj.transfers, accountIds),
+      goals: sanitizeGoals(obj.goals, accountIds),
     },
     skipped,
     reassigned,

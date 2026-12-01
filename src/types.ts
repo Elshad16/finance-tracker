@@ -81,6 +81,30 @@ export interface Transfer {
   createdAt: number;
 }
 
+export interface GoalContribution {
+  id: string;
+  /** Сумма в валюте цели; отрицательная означает вывод средств. */
+  amount: number;
+  /** ISO-дата вида YYYY-MM-DD (локальная). */
+  date: string;
+  /** Счёт, с которого взнос списан (или на который возвращён). */
+  accountId?: string;
+  note: string;
+  createdAt?: number;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+  targetAmount: number;
+  currency: string;
+  /** Необязательный дедлайн вида YYYY-MM-DD. */
+  deadline?: string;
+  contributions: GoalContribution[];
+}
+
 export interface AppData {
   version: number;
   transactions: Transaction[];
@@ -94,6 +118,8 @@ export interface AppData {
   accounts: Account[];
   /** Переводы между счетами (не входят в доходы/расходы). */
   transfers: Transfer[];
+  /** Финансовые цели и накопления (не входят в доходы/расходы). */
+  goals: Goal[];
 }
 
 export interface RecurringRule {

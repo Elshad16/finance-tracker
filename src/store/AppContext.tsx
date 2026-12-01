@@ -22,6 +22,8 @@ import type {
   Account,
   AppData,
   Category,
+  Goal,
+  GoalContribution,
   RecurringRule,
   Settings,
   Transaction,
@@ -33,6 +35,7 @@ import {
   sanitizeAppData,
   sanitizeBudgets,
   sanitizeCategories,
+  sanitizeGoals,
   sanitizeRecurring,
   sanitizeSettings,
   sanitizeTransfers,
@@ -48,6 +51,7 @@ const KV = {
   recurring: 'recurring',
   accounts: 'accounts',
   transfers: 'transfers',
+  goals: 'goals',
 } as const;
 
 export interface ImportResult {
@@ -79,6 +83,11 @@ interface AppContextValue {
   deleteAccount: (id: string, reassignToId: string) => void;
   addTransfer: (input: Omit<Transfer, 'id' | 'createdAt'>) => void;
   deleteTransfer: (id: string) => void;
+  addGoal: (input: Omit<Goal, 'id' | 'contributions'>) => void;
+  updateGoal: (id: string, patch: Partial<Omit<Goal, 'id'>>) => void;
+  deleteGoal: (id: string) => void;
+  addGoalContribution: (goalId: string, input: Omit<GoalContribution, 'id' | 'createdAt'>) => void;
+  deleteGoalContribution: (goalId: string, contributionId: string) => void;
   /** Импорт бэкапа: данные проверяются, ошибки не ломают приложение. */
   importData: (raw: unknown) => ImportResult;
   /** Замена данных изнутри приложения (например, смена базовой валюты). */
@@ -129,6 +138,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         repo.setKv(KV.recurring, JSON.stringify(snapshot.recurring)),
         repo.setKv(KV.accounts, JSON.stringify(snapshot.accounts)),
         repo.setKv(KV.transfers, JSON.stringify(snapshot.transfers)),
+        repo.setKv(KV.goals, JSON.stringify(snapshot.goals)),
       ]).catch((err) => reportError('Не удалось сохранить настройки', err));
     },
     [reportError],
@@ -141,7 +151,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const { repo, transactions, backend: kind } = await openRepository();
       repoRef.current = repo;
 
-      const [catsRaw, settingsRaw, budgetsRaw, recurringRaw, accountsRaw, transfersRaw] =
+      const [catsRaw, settingsRaw, budgetsRaw, recurringRaw, accountsRaw, transfersRaw, goalsRaw] =
         await Promise.all([
           repo.getKv(KV.categories),
           repo.getKv(KV.settings),
@@ -149,6 +159,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           repo.getKv(KV.recurring),
           repo.getKv(KV.accounts),
           repo.getKv(KV.transfers),
+          repo.getKv(KV.goals),
         ]);
 
       const base = makeInitialData();
@@ -163,6 +174,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         tx.accountId && accountIds.has(tx.accountId) ? tx : { ...tx, accountId: accounts[0].id },
       );
       const transfers = sanitizeTransfers(parseJson(transfersRaw), accountIds);
+      const goals = sanitizeGoals(parseJson(goalsRaw), accountIds);
 
       // Одноразовая миграция из старого формата (JSON в AsyncStorage).
       if (txs.length === 0) {
@@ -207,6 +219,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         recurring,
         accounts,
         transfers,
+        goals,
       });
       setBackend(kind);
       setReady(true);
@@ -261,7 +274,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!ready || !repoRef.current) return;
     const timer = setTimeout(() => flushKv(dataRef.current), 300);
     return () => clearTimeout(timer);
-  }, [ready, data.categories, data.settings, data.budgets, data.recurring, data.accounts, data.transfers, flushKv]);
+  }, [ready, data.categories, data.settings, data.budgets, data.recurring, data.accounts, data.transfers, data.goals, flushKv]);
 
   // …но при уходе в фон дописываем сразу, чтобы не потерять правку.
   useEffect(() => {
@@ -438,6 +451,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         transfers: prev.transfers.filter(
           (t) => t.fromAccountId !== id && t.toAccountId !== id,
         ),
+        goals: prev.goals.map((g) => ({
+          ...g,
+          contributions: g.contributions.map((c) =>
+            c.accountId === id
+              ? { ...c, accountId: fallback ? fallback.id : undefined }
+              : c,
+          ),
+        })),
       };
     });
   }, []);
@@ -449,6 +470,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const deleteTransfer = useCallback((id: string) => {
     setData((prev) => ({ ...prev, transfers: prev.transfers.filter((t) => t.id !== id) }));
+  }, []);
+
+  const addGoal = useCallback((input: Omit<Goal, 'id' | 'contributions'>) => {
+    const goal: Goal = {
+      ...input,
+      targetAmount: roundMoney(input.targetAmount),
+      id: makeId(),
+      contributions: [],
+    };
+    setData((prev) => ({ ...prev, goals: [...prev.goals, goal] }));
+  }, []);
+
+  const updateGoal = useCallback((id: string, patch: Partial<Omit<Goal, 'id'>>) => {
+    const safePatch =
+      typeof patch.targetAmount === 'number'
+        ? { ...patch, targetAmount: roundMoney(patch.targetAmount) }
+        : patch;
+    setData((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) => (g.id === id ? { ...g, ...safePatch } : g)),
+    }));
+  }, []);
+
+  const deleteGoal = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
+  }, []);
+
+  const addGoalContribution = useCallback(
+    (goalId: string, input: Omit<GoalContribution, 'id' | 'createdAt'>) => {
+      const amount = roundMoney(input.amount);
+      if (!Number.isFinite(amount) || amount === 0) return;
+      const contribution: GoalContribution = {
+        ...input,
+        amount,
+        id: makeId(),
+        createdAt: Date.now(),
+      };
+      setData((prev) => ({
+        ...prev,
+        goals: prev.goals.map((g) =>
+          g.id === goalId
+            ? { ...g, contributions: [contribution, ...g.contributions] }
+            : g,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteGoalContribution = useCallback((goalId: string, contributionId: string) => {
+    setData((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) =>
+        g.id === goalId
+          ? {
+              ...g,
+              contributions: g.contributions.filter((c) => c.id !== contributionId),
+            }
+          : g,
+      ),
+    }));
   }, []);
 
   const importData = useCallback(
@@ -521,6 +603,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteAccount,
       addTransfer,
       deleteTransfer,
+      addGoal,
+      updateGoal,
+      deleteGoal,
+      addGoalContribution,
+      deleteGoalContribution,
       importData,
       replaceData,
       resetData,
@@ -547,6 +634,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteAccount,
       addTransfer,
       deleteTransfer,
+      addGoal,
+      updateGoal,
+      deleteGoal,
+      addGoalContribution,
+      deleteGoalContribution,
       importData,
       replaceData,
       resetData,
@@ -582,6 +674,11 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteAccount,
     addTransfer,
     deleteTransfer,
+    addGoal,
+    updateGoal,
+    deleteGoal,
+    addGoalContribution,
+    deleteGoalContribution,
     importData,
     replaceData,
     resetData,
@@ -604,6 +701,11 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteAccount,
     addTransfer,
     deleteTransfer,
+    addGoal,
+    updateGoal,
+    deleteGoal,
+    addGoalContribution,
+    deleteGoalContribution,
     importData,
     replaceData,
     resetData,

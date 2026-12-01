@@ -26,6 +26,7 @@ export function CalendarModal({
   onClose,
   onSelect,
   inline = false,
+  allowFuture = false,
 }: {
   visible: boolean;
   value: string;
@@ -33,9 +34,17 @@ export function CalendarModal({
   onSelect: (iso: string) => void;
   /** true — рендерить поверх родительского модального окна, без вложенного Modal. */
   inline?: boolean;
+  /** true — разрешить выбор будущих дат (например, для дедлайна цели). */
+  allowFuture?: boolean;
 }) {
   const [cursor, setCursor] = useState(() => value.slice(0, 7));
   const today = todayISO();
+
+  React.useEffect(() => {
+    if (visible && value) {
+      setCursor(value.slice(0, 7));
+    }
+  }, [visible, value]);
 
   const offset = firstWeekdayOffset(cursor);
   const total = daysInMonth(cursor);
@@ -49,7 +58,7 @@ export function CalendarModal({
   while (cells.length % 7 !== 0) cells.push(null);
 
   const select = (iso: string) => {
-    if (iso > today) return;
+    if (!allowFuture && iso > today) return;
     onSelect(iso);
     onClose();
   };
@@ -88,7 +97,7 @@ export function CalendarModal({
             if (!iso) return <View key={`e${i}`} style={styles.cell} />;
             const selected = iso === value;
             const isToday = iso === today;
-            const disabled = iso > today;
+            const disabled = !allowFuture && iso > today;
             return (
               <Pressable
                 key={iso}

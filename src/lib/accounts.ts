@@ -1,4 +1,4 @@
-import type { Account, CurrencyDef, Transaction, Transfer } from '../types';
+import type { Account, CurrencyDef, Goal, Transaction, Transfer } from '../types';
 
 export type RatesMap = Record<string, number>;
 
@@ -25,13 +25,14 @@ export function convertCurrency(
 
 /**
  * Баланс счёта в его валюте: начальный остаток + доходы − расходы
- * + поступления по переводам − списания по переводам.
+ * + поступления по переводам − списания по переводам − взносы в цели.
  */
 export function accountBalance(
   account: Account,
   transactions: Transaction[],
   transfers: Transfer[],
   rates: RatesMap,
+  goals: Goal[] = [],
 ): number {
   let balance = account.initialBalance;
 
@@ -46,6 +47,19 @@ export function accountBalance(
     if (transfer.toAccountId === account.id) balance += transfer.amountTo;
   }
 
+  for (const goal of goals) {
+    for (const contribution of goal.contributions) {
+      if (contribution.accountId !== account.id) continue;
+      const value = convertCurrency(
+        contribution.amount,
+        goal.currency,
+        account.currency,
+        rates,
+      );
+      balance -= value;
+    }
+  }
+
   return balance;
 }
 
@@ -55,11 +69,12 @@ export function totalBalanceInBase(
   transactions: Transaction[],
   transfers: Transfer[],
   rates: RatesMap,
+  goals: Goal[] = [],
 ): number {
   return accounts
     .filter((account) => !account.archived)
     .reduce((sum, account) => {
-      const balance = accountBalance(account, transactions, transfers, rates);
+      const balance = accountBalance(account, transactions, transfers, rates, goals);
       return sum + convertCurrency(balance, account.currency, baseCodeOf(rates), rates);
     }, 0);
 }

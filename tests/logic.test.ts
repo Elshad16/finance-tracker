@@ -48,12 +48,18 @@ import { kk } from '../src/i18n/kk';
 import { ru } from '../src/i18n/ru';
 import { pluralIndex, pluralWord, setLanguage, translate } from '../src/i18n';
 import { categoryName } from '../src/i18n/labels';
-import type { Account, Category, CurrencyDef, RecurringRule, Transaction, Transfer } from '../src/types';
+import type { Account, Category, CurrencyDef, Goal, RecurringRule, Transaction, Transfer } from '../src/types';
 import {
   accountBalance,
   ratesFromCurrencies,
   totalBalanceInBase,
 } from '../src/lib/accounts';
+import {
+  goalMonthlyContribution,
+  goalProgress,
+  goalSavedAmount,
+  goalsSummary,
+} from '../src/lib/goals';
 
 const cats = defaultCategories();
 const food = cats.find((c) => c.name === 'Продукты') as Category;
@@ -605,5 +611,180 @@ describe('репозиторий в памяти', () => {
     await repo.insert(txs[0]);
     await repo.replaceAll(txs.slice(1));
     expect(await repo.all()).toHaveLength(3);
+  });
+});
+
+describe('цели и накопления', () => {
+  const rates = ratesFromCurrencies([
+    { code: 'KZT', symbol: '₸', name: 'Тенге', rate: 1 },
+    { code: 'USD', symbol: '$', name: 'Доллар', rate: 500 },
+  ]);
+  const main: Account = {
+    id: 'main',
+    name: 'Основной',
+    emoji: '💳',
+    color: '#4F46E5',
+    currency: 'KZT',
+    initialBalance: 200000,
+    archived: false,
+  };
+  const usd: Account = { ...main, id: 'usd', name: 'USD', currency: 'USD', initialBalance: 500 };
+
+  const makeGoal = (overrides: Partial<Goal> = {}): Goal => ({
+    id: 'g1',
+    name: 'Ноутбук',
+    emoji: '💻',
+    color: '#4F46E5',
+    targetAmount: 120000,
+    currency: 'KZT',
+    deadline: '2027-06-01',
+    contributions: [],
+    ...overrides,
+  });
+
+  it('считает прогресс с учётом пополнений и вывода средств', () => {
+    const goal = makeGoal({
+      targetAmount: 100000,
+      contributions: [
+        { id: 'c1', amount: 60000, date: '2026-11-10', note: 'аванс' },
+        { id: 'c2', amount: -10000, date: '2026-11-15', note: 'вывод' },
+      ],
+    });
+    expect(goalSavedAmount(goal)).toBe(50000);
+    const info = goalProgress(goal, '2026-12-01');
+    expect(info.saved).toBe(50000);
+    expect(info.remaining).toBe(50000);
+    expect(info.progress).toBeCloseTo(0.5, 6);
+    expect(info.reached).toBe(false);
+  });
+
+  it('отмечает цель достигнутой и обнуляет остаток и ежемесячный взнос', () => {
+    const goal = makeGoal({
+      targetAmount: 100000,
+      deadline: '2026-10-01',
+      contributions: [{ id: 'c1', amount: 120000, date: '2026-11-01', note: '' }],
+    });
+    const info = goalProgress(goal, '2026-12-01');
+    expect(info.reached).toBe(true);
+    expect(info.remaining).toBe(0);
+    expect(info.progress).toBe(1);
+    expect(info.monthlyAmount).toBe(0);
+    expect(info.overdue).toBe(false);
+  });
+
+  it('считает ежемесячный взнос до дедлайна', () => {
+    const goal = makeGoal({
+      targetAmount: 120000,
+      deadline: '2027-06-01',
+      contributions: [{ id: 'c1', amount: 20000, date: '2026-11-20', note: '' }],
+    });
+    // От 2026-12 до 2027-06 ровно 6 месяцев; осталось 100 000 -> ~16 666.67 в месяц.
+    const monthly = goalMonthlyContribution(goal, '2026-12-01');
+    expect(monthly).toBeCloseTo(16666.67, 2);
+  });
+
+  it('при дедлайне в текущем месяце требует весь остаток без деления на ноль', () => {
+    const goal = makeGoal({
+      targetAmount: 100000,
+      deadline: '2026-12-25',
+      contributions: [{ id: 'c1', amount: 30000, date: '2026-12-01', note: '' }],
+    });
+    const info = goalProgress(goal, '2026-12-02');
+    expect(info.monthlyAmount).toBe(70000);
+    expect(info.overdue).toBe(false);
+  });
+
+  it('при дедлайне в прошлом помечает просрочку и не даёт бесконечность', () => {
+    const pastMonthGoal = makeGoal({
+      targetAmount: 100000,
+      deadline: '2026-10-15',
+      contributions: [{ id: 'c1', amount: 40000, date: '2026-10-01', note: '' }],
+    });
+    const pastInfo = goalProgress(pastMonthGoal, '2026-12-02');
+    expect(pastInfo.overdue).toBe(true);
+    expect(pastInfo.monthlyAmount).toBe(60000);
+
+    const sameMonthPastDay = makeGoal({
+      targetAmount: 50000,
+      deadline: '2026-12-01',
+    });
+    const sameMonthInfo = goalProgress(sameMonthPastDay, '2026-12-10');
+    expect(sameMonthInfo.overdue).toBe(true);
+    expect(sameMonthInfo.monthlyAmount).toBe(50000);
+  });
+
+  it('без дедлайна возвращает null для ежемесячного взноса', () => {
+    const goal = makeGoal({ deadline: undefined });
+    expect(goalMonthlyContribution(goal, '2026-12-02')).toBeNull();
+  });
+
+  it('привязанный к счёту взнос уменьшает баланс, вывод возвращает, но не попадает в расходы', () => {
+    const kztGoal = makeGoal({
+      id: 'g_kzt',
+      targetAmount: 100000,
+      currency: 'KZT',
+      contributions: [
+        { id: 'c1', amount: 50000, date: '2026-12-01', accountId: 'main', note: '' },
+        { id: 'c2', amount: -10000, date: '2026-12-02', accountId: 'main', note: '' },
+        { id: 'c3', amount: 25000, date: '2026-12-02', note: 'наличные без счёта' },
+      ],
+    });
+    const usdGoal = makeGoal({
+      id: 'g_usd',
+      targetAmount: 200,
+      currency: 'USD',
+      contributions: [
+        // 100 USD с основного KZT-счёта = 50 000 KZT
+        { id: 'c4', amount: 100, date: '2026-12-02', accountId: 'main', note: '' },
+      ],
+    });
+
+    // На main было 200 000: −50 000 +10 000 −50 000 = 110 000
+    expect(accountBalance(main, [], [], rates, [kztGoal, usdGoal])).toBe(110000);
+    // Счёт usd не затрагивался
+    expect(accountBalance(usd, [], [], rates, [kztGoal, usdGoal])).toBe(500);
+    // Суммарный баланс: 110 000 + 500 * 500 = 360 000
+    expect(totalBalanceInBase([main, usd], [], [], rates, [kztGoal, usdGoal])).toBe(360000);
+    // В расходы/статистику взносы не попадают
+    expect(totalsOf([])).toEqual({ income: 0, expense: 0, balance: 0 });
+  });
+
+  it('строит сводку целей и выбирает ближайшую по дедлайну', () => {
+    const far = makeGoal({ id: 'g_far', name: 'Дом', deadline: '2028-01-01', targetAmount: 100000 });
+    const near = makeGoal({ id: 'g_near', name: 'Отпуск', deadline: '2027-02-01', targetAmount: 100, currency: 'USD', contributions: [{ id: 'c1', amount: 50, date: '2026-12-01', note: '' }] });
+    const done = makeGoal({ id: 'g_done', name: 'Телефон', deadline: '2026-12-10', targetAmount: 50000, contributions: [{ id: 'c2', amount: 50000, date: '2026-12-01', note: '' }] });
+
+    const summary = goalsSummary([far, near, done], rates, 'KZT', '2026-12-02');
+    expect(summary.totalCount).toBe(3);
+    expect(summary.reachedCount).toBe(1);
+    expect(summary.activeCount).toBe(2);
+    // near: 50 USD = 25 000 KZT, done: 50 000 KZT => 75 000 / 200 000
+    expect(summary.totalSavedBase).toBe(75000);
+    expect(summary.totalTargetBase).toBe(200000);
+    expect(summary.featured?.goal.id).toBe('g_near');
+  });
+
+  it('санитайзер сохраняет цели и отрицательные выводы, очищая несуществующий accountId', () => {
+    const cleaned = sanitizeAppData({
+      goals: [
+        {
+          id: 'g1',
+          name: 'Отпуск',
+          targetAmount: 100000,
+          currency: 'KZT',
+          contributions: [
+            { id: 'c1', amount: 30000, date: '2026-12-01', accountId: 'main', note: '' },
+            { id: 'c2', amount: -5000, date: '2026-12-02', accountId: 'ghost', note: 'вывод' },
+            { id: 'bad', amount: 0, date: '2026-12-02', note: '' },
+          ],
+        },
+        { id: 'bad_goal', name: '', targetAmount: -10 },
+      ],
+    });
+    expect(cleaned.data.goals).toHaveLength(1);
+    expect(cleaned.data.goals[0].contributions).toHaveLength(2);
+    expect(cleaned.data.goals[0].contributions[0].accountId).toBe('main');
+    expect(cleaned.data.goals[0].contributions[1].amount).toBe(-5000);
+    expect(cleaned.data.goals[0].contributions[1].accountId).toBeUndefined();
   });
 });

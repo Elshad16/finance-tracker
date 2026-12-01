@@ -85,12 +85,14 @@ export function SettingsScreen({
   onOpenCategories,
   onOpenCurrencies,
   onOpenBudgets,
+  onOpenGoals,
   onOpenRecurring,
   onOpenAccounts,
 }: {
   onOpenCategories: () => void;
   onOpenCurrencies: () => void;
   onOpenBudgets: () => void;
+  onOpenGoals: () => void;
   onOpenRecurring: () => void;
   onOpenAccounts: () => void;
 }) {
@@ -249,6 +251,13 @@ export function SettingsScreen({
             label={t('settings.budgetsTitle')}
             value={`${Object.keys(data.budgets).length}`}
             onPress={onOpenBudgets}
+          />
+          <Divider />
+          <Row
+            icon="🏆"
+            label={t('settings.goalsTitle')}
+            value={`${data.goals.length}`}
+            onPress={onOpenGoals}
           />
           <Divider />
           <Row

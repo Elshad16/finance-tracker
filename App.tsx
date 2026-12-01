@@ -18,6 +18,7 @@ import { AddTransactionSheet } from './src/screens/AddTransactionSheet';
 import { AccountsScreen } from './src/screens/AccountsScreen';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { BudgetsScreen } from './src/screens/BudgetsScreen';
+import { GoalsScreen } from './src/screens/GoalsScreen';
 import { RecurringScreen } from './src/screens/RecurringScreen';
 import { CategoriesScreen } from './src/screens/CategoriesScreen';
 import { CurrenciesScreen } from './src/screens/CurrenciesScreen';
@@ -52,7 +53,7 @@ function Shell() {
     null,
   );
   const [overlay, setOverlay] = useState<
-    'categories' | 'currencies' | 'budgets' | 'recurring' | 'accounts' | null
+    'categories' | 'currencies' | 'budgets' | 'goals' | 'recurring' | 'accounts' | null
   >(null);
 
   if (!ready) {
@@ -86,6 +87,7 @@ function Shell() {
             onOpenTx={openTx}
             onOpenAll={() => setTab('transactions')}
             onOpenBudgets={() => setOverlay('budgets')}
+            onOpenGoals={() => setOverlay('goals')}
           />
         ) : null}
         {tab === 'transactions' ? (
@@ -103,6 +105,7 @@ function Shell() {
             onOpenCategories={() => setOverlay('categories')}
             onOpenCurrencies={() => setOverlay('currencies')}
             onOpenBudgets={() => setOverlay('budgets')}
+            onOpenGoals={() => setOverlay('goals')}
             onOpenRecurring={() => setOverlay('recurring')}
             onOpenAccounts={() => setOverlay('accounts')}
           />
@@ -143,6 +146,11 @@ function Shell() {
       {overlay === 'budgets' ? (
         <View style={styles.overlay}>
           <BudgetsScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+      {overlay === 'goals' ? (
+        <View style={styles.overlay}>
+          <GoalsScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'recurring' ? (
