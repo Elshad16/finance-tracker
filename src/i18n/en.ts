@@ -126,6 +126,7 @@ export const en: Dictionary = {
     newRecord: 'New entry',
     editRecord: 'Edit entry',
     category: 'Category',
+    account: 'Account',
     comment: 'Note (optional)',
     submit: 'Add',
     saveChanges: 'Save changes',

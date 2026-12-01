@@ -47,6 +47,7 @@ export function AddTransactionSheet({
   const [amountStr, setAmountStr] = useState('');
   const [currencyCode, setCurrencyCode] = useState(data.settings.baseCurrency);
   const [categoryId, setCategoryId] = useState('');
+  const [accountId, setAccountId] = useState(data.accounts[0]?.id ?? 'main');
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState('');
   const [showCurrency, setShowCurrency] = useState(false);
@@ -65,6 +66,7 @@ export function AddTransactionSheet({
       setAmountStr(String(initial.amount).replace('.', ','));
       setCurrencyCode(initial.currency);
       setCategoryId(initial.categoryId);
+      setAccountId(initial.accountId ?? data.accounts[0]?.id ?? 'main');
       setDate(initial.date);
       setNote(initial.note);
     } else {
@@ -75,6 +77,7 @@ export function AddTransactionSheet({
       setNote('');
       const first = data.categories.find((c) => c.type === defaultType);
       setCategoryId(first?.id ?? '');
+      setAccountId(data.accounts[0]?.id ?? 'main');
     }
   }, [visible, initial, defaultType, data.settings.baseCurrency, data.categories]);
 
@@ -111,6 +114,7 @@ export function AddTransactionSheet({
       currency: currency.code,
       rate: currency.rate > 0 ? currency.rate : 1,
       categoryId,
+      accountId,
       date,
       note: note.trim(),
     };
@@ -209,6 +213,35 @@ export function AddTransactionSheet({
                 </Text>
               ) : null}
             </View>
+          </View>
+
+          <Text style={styles.sectionLabel}>{t('add.account')}</Text>
+          <View style={styles.accountRow}>
+            {data.accounts
+              .filter((account) => !account.archived)
+              .map((account) => {
+                const active = account.id === accountId;
+                return (
+                  <Pressable
+                    key={account.id}
+                    onPress={() => {
+                      setAccountId(account.id);
+                      setCurrencyCode(account.currency);
+                    }}
+                    style={[styles.accountChip, active && styles.accountChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.accountChipText,
+                        active && styles.accountChipTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {account.emoji} {account.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
           </View>
 
           <Text style={styles.sectionLabel}>{t('add.category')}</Text>
@@ -336,6 +369,21 @@ const styles = themedStyles((colors) => ({
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
+  accountRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  accountChip: {
+    height: 36,
+    maxWidth: '48%',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  accountChipText: { color: colors.textDim, fontSize: 13 },
+  accountChipTextActive: { color: colors.onPrimary, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   catItem: {
     width: '25%',

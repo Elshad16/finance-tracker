@@ -128,6 +128,7 @@ export const kk: Dictionary = {
     newRecord: 'Жаңа жазба',
     editRecord: 'Жазбаны өзгерту',
     category: 'Санат',
+    account: 'Шот',
     comment: 'Түсініктеме (міндетті емес)',
     submit: 'Қосу',
     saveChanges: 'Өзгерістерді сақтау',

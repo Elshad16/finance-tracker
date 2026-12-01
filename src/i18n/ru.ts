@@ -129,6 +129,7 @@ export const ru = {
     newRecord: 'Новая запись',
     editRecord: 'Изменить запись',
     category: 'Категория',
+    account: 'Счёт',
     comment: 'Комментарий (необязательно)',
     submit: 'Добавить',
     saveChanges: 'Сохранить изменения',
