@@ -48,7 +48,9 @@ import {
   sanitizeRecurring,
   sanitizeSettings,
   sanitizeDebts,
+  sanitizeSubscriptions,
   sanitizeTransfers,
+  sanitizeWorkDays,
 } from './sanitize';
 
 const LEGACY_KEY = 'finance-tracker/v1';
@@ -63,6 +65,8 @@ const KV = {
   transfers: 'transfers',
   goals: 'goals',
   debts: 'debts',
+  workDays: 'workDays',
+  subscriptions: 'subscriptions',
 } as const;
 
 export interface ImportResult {
@@ -181,6 +185,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         repo.setKv(KV.transfers, JSON.stringify(snapshot.transfers)),
         repo.setKv(KV.goals, JSON.stringify(snapshot.goals)),
         repo.setKv(KV.debts, JSON.stringify(snapshot.debts)),
+        repo.setKv(KV.workDays, JSON.stringify(snapshot.workDays)),
+        repo.setKv(KV.subscriptions, JSON.stringify(snapshot.subscriptions)),
       ]).catch((err) => reportError('Не удалось сохранить настройки', err));
     },
     [reportError],
@@ -202,6 +208,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         transfersRaw,
         goalsRaw,
         debtsRaw,
+        workRaw,
+        subsRaw,
       ] =
         await Promise.all([
           repo.getKv(KV.categories),
@@ -212,6 +220,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           repo.getKv(KV.transfers),
           repo.getKv(KV.goals),
           repo.getKv(KV.debts),
+          repo.getKv(KV.workDays),
+          repo.getKv(KV.subscriptions),
         ]);
 
       const base = makeInitialData();
@@ -235,6 +245,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const transfers = sanitizeTransfers(parseJson(transfersRaw), accountIds);
       const goals = sanitizeGoals(parseJson(goalsRaw), accountIds);
       const debts = sanitizeDebts(parseJson(debtsRaw), accountIds);
+      const workDays = sanitizeWorkDays(parseJson(workRaw), accountIds);
+      const subscriptions = sanitizeSubscriptions(
+        parseJson(subsRaw),
+        new Set(categories.map((c) => c.id)),
+        accountIds,
+      );
 
       // Одноразовая миграция из старого формата (JSON в AsyncStorage).
       if (txs.length === 0) {
@@ -282,6 +298,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         transfers,
         goals,
         debts,
+        workDays,
+        subscriptions,
       });
       setBackend(kind);
       setReady(true);
@@ -346,7 +364,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!ready || !repoRef.current) return;
     const timer = setTimeout(() => flushKv(dataRef.current), 300);
     return () => clearTimeout(timer);
-  }, [ready, data.categories, data.settings, data.budgets, data.recurring, data.accounts, data.transfers, data.goals, data.debts, flushKv]);
+  }, [ready, data.categories, data.settings, data.budgets, data.recurring, data.accounts, data.transfers, data.goals, data.debts, data.workDays, data.subscriptions, flushKv]);
 
   // …но при уходе в фон дописываем сразу, чтобы не потерять правку.
   useEffect(() => {

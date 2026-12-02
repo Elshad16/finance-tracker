@@ -496,6 +496,12 @@ export const ru = {
     copied: 'Скопировано',
     history: 'Последние вычисления',
   },
+  digest: {
+    noRecords: 'Сегодня записей нет',
+    withRecords: 'Сегодня: расходы {{expenses}}, доходы {{incomes}}',
+    withBudget: 'Сегодня: расходы {{expenses}}, доходы {{incomes}}, остаток бюджета {{left}}',
+    neutral: 'Как прошёл день? Запишите траты',
+  },
   categories: {
     food: 'Продукты',    cafe: 'Кафе и рестораны',
     transport: 'Транспорт',

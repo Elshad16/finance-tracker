@@ -4,10 +4,13 @@ import { defaultAccounts, makeInitialData } from '../lib/defaults';
 import type {
   AppData,
   Account,
+  Subscription,
   Category,
   Debt,
   DebtPayment,
   Goal,
+  WorkDay,
+  WorkInterval,
   GoalContribution,
   RecurringRule,
   Settings,
@@ -45,6 +48,7 @@ export function sanitizeSettings(raw: unknown, fallback: Settings): Settings {
     ...fallback,
     ...obj,
     reminder: { ...fallback.reminder, ...(obj.reminder ?? {}) },
+    digest: { ...fallback.digest!, ...(obj.digest ?? {}) },
     currencies:
       Array.isArray(obj.currencies) && obj.currencies.length > 0
         ? obj.currencies
@@ -159,6 +163,106 @@ export function sanitizeGoals(raw: unknown, accountIds: Set<string>): Goal[] {
     });
   }
   return goals;
+}
+
+export function sanitizeSubscriptions(
+  raw: unknown,
+  categoryIds: Set<string>,
+  accountIds: Set<string>,
+): Subscription[] {
+  if (!Array.isArray(raw)) return [];
+  const result: Subscription[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Partial<Subscription>;
+    if (typeof s.id !== 'string' || !s.id) continue;
+    if (typeof s.name !== 'string' || !s.name.trim()) continue;
+    if (typeof s.amount !== 'number' || !Number.isFinite(s.amount) || s.amount <= 0) {
+      continue;
+    }
+    if (typeof s.firstPaymentDate !== 'string' || !ISO_DATE.test(s.firstPaymentDate)) {
+      continue;
+    }
+    if (s.period !== 'week' && s.period !== 'month' && s.period !== 'year') continue;
+    if (typeof s.categoryId !== 'string' || !categoryIds.has(s.categoryId)) continue;
+    result.push({
+      id: s.id,
+      name: s.name.trim(),
+      icon: typeof s.icon === 'string' && s.icon ? s.icon : '📦',
+      amount: s.amount,
+      currency: typeof s.currency === 'string' && s.currency ? s.currency : 'KZT',
+      period: s.period,
+      everyMonths:
+        typeof s.everyMonths === 'number' && Number.isFinite(s.everyMonths) && s.everyMonths >= 1
+          ? Math.round(s.everyMonths)
+          : 1,
+      firstPaymentDate: s.firstPaymentDate,
+      categoryId: s.categoryId,
+      accountId:
+        typeof s.accountId === 'string' && accountIds.has(s.accountId)
+          ? s.accountId
+          : undefined,
+      note: typeof s.note === 'string' ? s.note : '',
+      active: s.active !== false,
+      remindDaysBefore:
+        Array.isArray(s.remindDaysBefore) &&
+        s.remindDaysBefore.length > 0 &&
+        s.remindDaysBefore.every((d) => typeof d === 'number' && d >= 0 && d <= 60)
+          ? s.remindDaysBefore
+          : [7, 3],
+      createdAt:
+        typeof s.createdAt === 'number' && Number.isFinite(s.createdAt)
+          ? s.createdAt
+          : Date.now(),
+    });
+  }
+  return result;
+}
+
+export function sanitizeWorkDays(raw: unknown, accountIds: Set<string>): WorkDay[] {
+  if (!Array.isArray(raw)) return [];
+  const result: WorkDay[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const w = item as Partial<WorkDay>;
+    if (typeof w.id !== 'string' || !w.id) continue;
+    if (typeof w.date !== 'string' || !ISO_DATE.test(w.date)) continue;
+    if (typeof w.income !== 'number' || !Number.isFinite(w.income) || w.income < 0) {
+      continue;
+    }
+    const intervals: WorkInterval[] = [];
+    const rawIntervals = Array.isArray(w.intervals) ? w.intervals : [];
+    for (const rawInterval of rawIntervals) {
+      if (!rawInterval || typeof rawInterval !== 'object') continue;
+      const interval = rawInterval as Partial<WorkInterval>;
+      if (typeof interval.start !== 'string' || typeof interval.end !== 'string') continue;
+      if (!/^\d{1,2}:\d{2}$/.test(interval.start)) continue;
+      if (!/^\d{1,2}:\d{2}$/.test(interval.end)) continue;
+      intervals.push({ start: interval.start, end: interval.end });
+    }
+    result.push({
+      id: w.id,
+      date: w.date,
+      income: w.income,
+      expenses:
+        typeof w.expenses === 'number' && Number.isFinite(w.expenses) && w.expenses >= 0
+          ? w.expenses
+          : 0,
+      intervals,
+      note: typeof w.note === 'string' ? w.note : '',
+      accountId:
+        typeof w.accountId === 'string' && accountIds.has(w.accountId)
+          ? w.accountId
+          : undefined,
+      transactionId:
+        typeof w.transactionId === 'string' ? w.transactionId : undefined,
+      createdAt:
+        typeof w.createdAt === 'number' && Number.isFinite(w.createdAt)
+          ? w.createdAt
+          : Date.now(),
+    });
+  }
+  return result;
 }
 
 export function sanitizeDebts(raw: unknown, accountIds: Set<string>): Debt[] {
@@ -318,6 +422,8 @@ export function sanitizeAppData(raw: unknown): CleanResult {
       transfers: sanitizeTransfers(obj.transfers, accountIds),
       goals: sanitizeGoals(obj.goals, accountIds),
       debts: sanitizeDebts(obj.debts, accountIds),
+      workDays: sanitizeWorkDays(obj.workDays, accountIds),
+      subscriptions: sanitizeSubscriptions(obj.subscriptions, categoryIds, accountIds),
     },
     skipped,
     reassigned,

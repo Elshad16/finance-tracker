@@ -496,6 +496,12 @@ export const kk: Dictionary = {
     copied: 'Көшірілді',
     history: 'Соңғы есептеулер',
   },
+  digest: {
+    noRecords: 'Бүгін жазба жоқ',
+    withRecords: 'Бүгін: шығыстар {{expenses}}, кірістер {{incomes}}',
+    withBudget: 'Бүгін: шығыстар {{expenses}}, кірістер {{incomes}}, бюджет қалдығы {{left}}',
+    neutral: 'Күн қалай өтті? Шығыстарды жазыңыз',
+  },
   categories: {
     food: 'Азық-түлік',
     cafe: 'Кафе және мейрамханалар',

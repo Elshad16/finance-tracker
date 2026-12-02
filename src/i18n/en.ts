@@ -493,6 +493,12 @@ export const en: Dictionary = {
     copied: 'Copied',
     history: 'Recent',
   },
+  digest: {
+    noRecords: 'No entries today',
+    withRecords: 'Today: expenses {{expenses}}, income {{incomes}}',
+    withBudget: 'Today: expenses {{expenses}}, income {{incomes}}, budget left {{left}}',
+    neutral: 'How was your day? Record your spending',
+  },
   categories: {
     food: 'Groceries',
     cafe: 'Cafes & restaurants',

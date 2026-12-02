@@ -49,6 +49,14 @@ export interface Settings {
   ratesDate?: string;
   /** Выбранный на главной счёт: id счёта или undefined («Все счета»). */
   accountFilter?: string;
+  /** Ежедневная сводка «как прошёл день». */
+  digest?: DigestSettings;
+}
+
+export interface DigestSettings {
+  enabled: boolean;
+  hour: number;
+  minute: number;
 }
 
 export interface Transaction {
@@ -137,12 +145,58 @@ export interface Debt {
   /** Изначальная сумма долга в валюте `currency`. */
   amount: number;
   currency: string;
+  /** Дата выдачи долга вида YYYY-MM-DD. */
+  date?: string;
   /** Необязательный срок возврата вида YYYY-MM-DD. */
   dueDate?: string;
   note: string;
   payments: DebtPayment[];
   /** id запланированного уведомления о сроке. */
   reminderId?: string;
+  createdAt: number;
+}
+
+export interface WorkInterval {
+  /** HH:MM */
+  start: string;
+  /** HH:MM; может быть меньше start — интервал через полночь. */
+  end: string;
+}
+
+export interface WorkDay {
+  id: string;
+  /** Одна запись на дату. */
+  date: string;
+  income: number;
+  expenses: number;
+  intervals: WorkInterval[];
+  note: string;
+  /** Если доход отражён в операциях: счёт и id операции. */
+  accountId?: string;
+  transactionId?: string;
+  createdAt: number;
+}
+
+export type SubscriptionPeriod = 'week' | 'month' | 'year';
+
+export interface Subscription {
+  id: string;
+  name: string;
+  /** Ключ иконки (emoji на время до линейного набора). */
+  icon: string;
+  amount: number;
+  currency: string;
+  period: SubscriptionPeriod;
+  /** Для period='month': раз в N месяцев (1 — каждый месяц). */
+  everyMonths?: number;
+  /** Дата первого платежа — от неё считается следующая. */
+  firstPaymentDate: string;
+  categoryId: string;
+  accountId?: string;
+  note: string;
+  active: boolean;
+  /** За сколько дней напоминать до платежа. */
+  remindDaysBefore: number[];
   createdAt: number;
 }
 
@@ -163,6 +217,10 @@ export interface AppData {
   goals: Goal[];
   /** Долги: кто кому должен. */
   debts: Debt[];
+  /** Дни подработки. */
+  workDays: WorkDay[];
+  /** Подписки (только источник истины для напоминаний и платежей). */
+  subscriptions: Subscription[];
 }
 
 export interface RecurringRule {

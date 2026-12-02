@@ -126,13 +126,14 @@ export function ensureDefaultAccounts(accounts: Account[], currency: string): Ac
 
 export function makeInitialData(): AppData {
   return {
-    version: 4,
+    version: 5,
     transactions: [],
     categories: defaultCategories(),
     settings: {
       baseCurrency: 'KZT',
       currencies: DEFAULT_CURRENCIES.map((c) => ({ ...c })),
       reminder: { enabled: false, hour: 20, minute: 0 },
+      digest: { enabled: false, hour: 21, minute: 0 },
       language: 'system',
     },
     budgets: {},
@@ -141,6 +142,8 @@ export function makeInitialData(): AppData {
     transfers: [],
     goals: [],
     debts: [],
+    workDays: [],
+    subscriptions: [],
   };
 }
 
