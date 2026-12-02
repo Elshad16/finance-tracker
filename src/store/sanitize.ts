@@ -1,9 +1,12 @@
 import { normalizeHex } from '../lib/accent';
+import { ensureDebtCategories } from '../lib/debts';
 import { defaultAccount, makeInitialData } from '../lib/defaults';
 import type {
   AppData,
   Account,
   Category,
+  Debt,
+  DebtPayment,
   Goal,
   GoalContribution,
   RecurringRule,
@@ -158,6 +161,66 @@ export function sanitizeGoals(raw: unknown, accountIds: Set<string>): Goal[] {
   return goals;
 }
 
+export function sanitizeDebts(raw: unknown, accountIds: Set<string>): Debt[] {
+  if (!Array.isArray(raw)) return [];
+  const debts: Debt[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const d = item as Partial<Debt>;
+    if (typeof d.id !== 'string' || d.id.length === 0) continue;
+    if (d.direction !== 'owedToMe' && d.direction !== 'iOwe') continue;
+    if (typeof d.person !== 'string' || d.person.trim().length === 0) continue;
+    if (typeof d.amount !== 'number' || !Number.isFinite(d.amount) || d.amount <= 0) {
+      continue;
+    }
+
+    const rawPayments = Array.isArray(d.payments) ? d.payments : [];
+    const payments: DebtPayment[] = [];
+    rawPayments.forEach((pItem, index) => {
+      if (!pItem || typeof pItem !== 'object') return;
+      const p = pItem as Partial<DebtPayment>;
+      if (typeof p.amount !== 'number' || !Number.isFinite(p.amount) || p.amount <= 0) {
+        return;
+      }
+      if (typeof p.date !== 'string' || !ISO_DATE.test(p.date)) return;
+      payments.push({
+        id: typeof p.id === 'string' && p.id.length > 0 ? p.id : `${d.id}_p_${index}`,
+        amount: p.amount,
+        date: p.date,
+        note: typeof p.note === 'string' ? p.note : '',
+        accountId:
+          typeof p.accountId === 'string' && accountIds.has(p.accountId)
+            ? p.accountId
+            : undefined,
+        transactionId:
+          typeof p.transactionId === 'string' ? p.transactionId : undefined,
+        createdAt:
+          typeof p.createdAt === 'number' && Number.isFinite(p.createdAt)
+            ? p.createdAt
+            : Date.now(),
+      });
+    });
+
+    debts.push({
+      id: d.id,
+      direction: d.direction,
+      person: d.person.trim(),
+      amount: d.amount,
+      currency: typeof d.currency === 'string' && d.currency ? d.currency : 'KZT',
+      dueDate:
+        typeof d.dueDate === 'string' && ISO_DATE.test(d.dueDate) ? d.dueDate : undefined,
+      note: typeof d.note === 'string' ? d.note : '',
+      payments,
+      reminderId: typeof d.reminderId === 'string' ? d.reminderId : undefined,
+      createdAt:
+        typeof d.createdAt === 'number' && Number.isFinite(d.createdAt)
+          ? d.createdAt
+          : Date.now(),
+    });
+  }
+  return debts;
+}
+
 /** Приводит произвольный объект к валидной операции или отбрасывает его. */
 export function normalizeTransaction(raw: unknown): Transaction | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -204,7 +267,9 @@ export function sanitizeAppData(raw: unknown): CleanResult {
   const base = makeInitialData();
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<AppData>;
 
-  const categories = sanitizeCategories(obj.categories, base.categories);
+  const categories = ensureDebtCategories(
+    sanitizeCategories(obj.categories, base.categories),
+  );
   const categoryIds = new Set(categories.map((c) => c.id));
   const fallbackExpense = categories.find((c) => c.type === 'expense');
   const fallbackIncome = categories.find((c) => c.type === 'income');
@@ -252,6 +317,7 @@ export function sanitizeAppData(raw: unknown): CleanResult {
       accounts,
       transfers: sanitizeTransfers(obj.transfers, accountIds),
       goals: sanitizeGoals(obj.goals, accountIds),
+      debts: sanitizeDebts(obj.debts, accountIds),
     },
     skipped,
     reassigned,

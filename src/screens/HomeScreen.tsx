@@ -18,6 +18,7 @@ import {
 } from '../lib/accounts';
 import { budgetProgress } from '../lib/budgets';
 import { currentMonthKey, monthTitle, todayISO } from '../lib/date';
+import { debtsSummary } from '../lib/debts';
 import { goalsSummary } from '../lib/goals';
 import { formatMoney, formatNumber } from '../lib/money';
 import {
@@ -42,6 +43,7 @@ export function HomeScreen({
   onOpenAll,
   onOpenBudgets,
   onOpenGoals,
+  onOpenDebts,
   accountFilter,
   onChangeAccountFilter,
 }: {
@@ -52,6 +54,7 @@ export function HomeScreen({
   onOpenAll: () => void;
   onOpenBudgets: () => void;
   onOpenGoals: () => void;
+  onOpenDebts: () => void;
   accountFilter: string;
   onChangeAccountFilter: (accountId: string) => void;
 }) {
@@ -92,6 +95,11 @@ export function HomeScreen({
   const goalsInfo = useMemo(
     () => goalsSummary(data.goals, rates, base.code),
     [data.goals, rates, base.code],
+  );
+
+  const debtsInfo = useMemo(
+    () => debtsSummary(data.debts, rates, base.code),
+    [data.debts, rates, base.code],
   );
 
   const balanceInBase = useMemo(() => {
@@ -399,6 +407,42 @@ export function HomeScreen({
           )}
         </Pressable>
 
+        {debtsInfo.owedToMeCount + debtsInfo.iOweCount > 0 ? (
+          <>
+            <SectionTitle action={t('home.allLink')} onAction={onOpenDebts}>
+              {t('debts.title')}
+            </SectionTitle>
+            <Pressable
+              onPress={onOpenDebts}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+            >
+              <View style={styles.debtsRow}>
+                <View style={styles.debtsItem}>
+                  <Text style={styles.debtsLabel}>{t('debts.owedToMe')}</Text>
+                  <Text
+                    style={styles.debtsValue}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {inDisplay(debtsInfo.owedToMeBase)}
+                  </Text>
+                </View>
+                <View style={styles.debtsSep} />
+                <View style={styles.debtsItem}>
+                  <Text style={styles.debtsLabel}>{t('debts.iOwe')}</Text>
+                  <Text
+                    style={[styles.debtsValue, { color: colors.expense }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {inDisplay(debtsInfo.iOweBase)}
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+          </>
+        ) : null}
+
         <View style={styles.listHeader}>
           <Text style={styles.listTitle}>{t('home.operations')}</Text>
           <Pressable onPress={onOpenAll} hitSlop={8}>
@@ -634,6 +678,11 @@ const styles = themedStyles((colors) => ({
   goalsEmptyText: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   goalsCardBody: { paddingBottom: spacing.sm },
   goalsPercent: { color: colors.primaryHi, fontSize: 13, fontWeight: '700' },
+  debtsRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.xs },
+  debtsItem: { flex: 1, alignItems: 'center', gap: 4 },
+  debtsSep: { width: 1, height: 34, backgroundColor: colors.borderSoft },
+  debtsLabel: { color: colors.textMuted, fontSize: 12 },
+  debtsValue: { color: colors.income, fontSize: 17, fontWeight: '700' },
   featuredGoalRow: {
     flexDirection: 'row',
     alignItems: 'center',

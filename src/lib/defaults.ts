@@ -97,7 +97,7 @@ export function defaultCategories(): Category[] {
 
 export function makeInitialData(): AppData {
   return {
-    version: 3,
+    version: 4,
     transactions: [],
     categories: defaultCategories(),
     settings: {
@@ -111,6 +111,7 @@ export function makeInitialData(): AppData {
     accounts: [defaultAccount('KZT')],
     transfers: [],
     goals: [],
+    debts: [],
   };
 }
 

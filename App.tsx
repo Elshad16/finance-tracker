@@ -16,6 +16,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 
 import { AddTransactionSheet } from './src/screens/AddTransactionSheet';
 import { AccountsScreen } from './src/screens/AccountsScreen';
+import { DebtsScreen } from './src/screens/DebtsScreen';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { BudgetsScreen } from './src/screens/BudgetsScreen';
 import { GoalsScreen } from './src/screens/GoalsScreen';
@@ -53,7 +54,7 @@ function Shell() {
     null,
   );
   const [overlay, setOverlay] = useState<
-    'categories' | 'currencies' | 'budgets' | 'goals' | 'recurring' | 'accounts' | null
+    'categories' | 'currencies' | 'budgets' | 'goals' | 'recurring' | 'accounts' | 'debts' | null
   >(null);
 
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -99,6 +100,7 @@ function Shell() {
             onOpenAll={() => setTab('transactions')}
             onOpenBudgets={() => setOverlay('budgets')}
             onOpenGoals={() => setOverlay('goals')}
+            onOpenDebts={() => setOverlay('debts')}
             accountFilter={accountFilter}
             onChangeAccountFilter={setAccountFilter}
           />
@@ -123,6 +125,7 @@ function Shell() {
             onOpenGoals={() => setOverlay('goals')}
             onOpenRecurring={() => setOverlay('recurring')}
             onOpenAccounts={() => setOverlay('accounts')}
+            onOpenDebts={() => setOverlay('debts')}
           />
         ) : null}
       </View>
@@ -171,6 +174,11 @@ function Shell() {
       {overlay === 'recurring' ? (
         <View style={styles.overlay}>
           <RecurringScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+      {overlay === 'debts' ? (
+        <View style={styles.overlay}>
+          <DebtsScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'accounts' ? (

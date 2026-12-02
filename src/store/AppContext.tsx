@@ -12,6 +12,8 @@ import { AppState } from 'react-native';
 
 import { openRepository, type TxRepository } from '../db';
 import { normalizeHex } from '../lib/accent';
+import { debtCategoryFor, debtTransactionType } from '../lib/debts';
+import { todayISO } from '../lib/date';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
 import { roundMoney } from '../lib/money';
@@ -21,6 +23,8 @@ import { useTheme } from '../theme/ThemeContext';
 import type {
   Account,
   AppData,
+  Debt,
+  DebtPayment,
   Category,
   Goal,
   GoalContribution,
@@ -38,11 +42,12 @@ import {
   sanitizeGoals,
   sanitizeRecurring,
   sanitizeSettings,
+  sanitizeDebts,
   sanitizeTransfers,
 } from './sanitize';
 
 const LEGACY_KEY = 'finance-tracker/v1';
-const DATA_VERSION = 2;
+const DATA_VERSION = 4;
 
 const KV = {
   categories: 'categories',
@@ -52,6 +57,7 @@ const KV = {
   accounts: 'accounts',
   transfers: 'transfers',
   goals: 'goals',
+  debts: 'debts',
 } as const;
 
 export interface ImportResult {
@@ -88,6 +94,23 @@ interface AppContextValue {
   deleteGoal: (id: string) => void;
   addGoalContribution: (goalId: string, input: Omit<GoalContribution, 'id' | 'createdAt'>) => void;
   deleteGoalContribution: (goalId: string, contributionId: string) => void;
+  addDebt: (
+    input: Omit<Debt, 'id' | 'payments' | 'createdAt' | 'reminderId'>,
+    options?: { reflectAccountId?: string; reflectDate?: string },
+  ) => string;
+  updateDebt: (id: string, patch: Partial<Omit<Debt, 'id'>>) => void;
+  deleteDebt: (id: string) => void;
+  addDebtPayment: (
+    debtId: string,
+    input: {
+      amount: number;
+      date: string;
+      note: string;
+      accountId?: string;
+      reflect: boolean;
+    },
+  ) => void;
+  deleteDebtPayment: (debtId: string, paymentId: string) => void;
   /** Импорт бэкапа: данные проверяются, ошибки не ломают приложение. */
   importData: (raw: unknown) => ImportResult;
   /** Замена данных изнутри приложения (например, смена базовой валюты). */
@@ -139,6 +162,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         repo.setKv(KV.accounts, JSON.stringify(snapshot.accounts)),
         repo.setKv(KV.transfers, JSON.stringify(snapshot.transfers)),
         repo.setKv(KV.goals, JSON.stringify(snapshot.goals)),
+        repo.setKv(KV.debts, JSON.stringify(snapshot.debts)),
       ]).catch((err) => reportError('Не удалось сохранить настройки', err));
     },
     [reportError],
@@ -151,7 +175,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const { repo, transactions, backend: kind } = await openRepository();
       repoRef.current = repo;
 
-      const [catsRaw, settingsRaw, budgetsRaw, recurringRaw, accountsRaw, transfersRaw, goalsRaw] =
+      const [
+        catsRaw,
+        settingsRaw,
+        budgetsRaw,
+        recurringRaw,
+        accountsRaw,
+        transfersRaw,
+        goalsRaw,
+        debtsRaw,
+      ] =
         await Promise.all([
           repo.getKv(KV.categories),
           repo.getKv(KV.settings),
@@ -160,6 +193,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           repo.getKv(KV.accounts),
           repo.getKv(KV.transfers),
           repo.getKv(KV.goals),
+          repo.getKv(KV.debts),
         ]);
 
       const base = makeInitialData();
@@ -175,6 +209,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       const transfers = sanitizeTransfers(parseJson(transfersRaw), accountIds);
       const goals = sanitizeGoals(parseJson(goalsRaw), accountIds);
+      const debts = sanitizeDebts(parseJson(debtsRaw), accountIds);
 
       // Одноразовая миграция из старого формата (JSON в AsyncStorage).
       if (txs.length === 0) {
@@ -220,6 +255,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         accounts,
         transfers,
         goals,
+        debts,
       });
       setBackend(kind);
       setReady(true);
@@ -274,7 +310,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!ready || !repoRef.current) return;
     const timer = setTimeout(() => flushKv(dataRef.current), 300);
     return () => clearTimeout(timer);
-  }, [ready, data.categories, data.settings, data.budgets, data.recurring, data.accounts, data.transfers, data.goals, flushKv]);
+  }, [ready, data.categories, data.settings, data.budgets, data.recurring, data.accounts, data.transfers, data.goals, data.debts, flushKv]);
 
   // …но при уходе в фон дописываем сразу, чтобы не потерять правку.
   useEffect(() => {
@@ -533,6 +569,150 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addDebt = useCallback(
+    (
+      input: Omit<Debt, 'id' | 'payments' | 'createdAt' | 'reminderId'>,
+      options?: { reflectAccountId?: string; reflectDate?: string },
+    ) => {
+      const debt: Debt = {
+        ...input,
+        amount: roundMoney(input.amount),
+        id: makeId(),
+        payments: [],
+        createdAt: Date.now(),
+      };
+
+      let tx: Transaction | null = null;
+      if (options?.reflectAccountId) {
+        const settings = dataRef.current.settings;
+        const rate = settings.currencies.find((c) => c.code === debt.currency)?.rate ?? 1;
+        const type = debtTransactionType(debt.direction, 'issue');
+        tx = {
+          id: makeId(),
+          type,
+          amount: debt.amount,
+          currency: debt.currency,
+          rate: rate > 0 ? rate : 1,
+          categoryId: debtCategoryFor(type),
+          accountId: options.reflectAccountId,
+          date: options.reflectDate ?? todayISO(),
+          note: debt.person,
+          createdAt: Date.now(),
+        };
+      }
+
+      setData((prev) => ({
+        ...prev,
+        debts: [debt, ...prev.debts],
+        transactions: tx ? [tx as Transaction, ...prev.transactions] : prev.transactions,
+      }));
+      if (tx) {
+        repoRef.current
+          ?.insert(tx)
+          .catch((err) => reportError('Не удалось сохранить операцию', err));
+      }
+      return debt.id;
+    },
+    [reportError],
+  );
+
+  const updateDebt = useCallback((id: string, patch: Partial<Omit<Debt, 'id'>>) => {
+    const safePatch =
+      typeof patch.amount === 'number'
+        ? { ...patch, amount: roundMoney(patch.amount) }
+        : patch;
+    setData((prev) => ({
+      ...prev,
+      debts: prev.debts.map((d) => (d.id === id ? { ...d, ...safePatch } : d)),
+    }));
+  }, []);
+
+  const deleteDebt = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, debts: prev.debts.filter((d) => d.id !== id) }));
+  }, []);
+
+  const addDebtPayment = useCallback(
+    (
+      debtId: string,
+      input: {
+        amount: number;
+        date: string;
+        note: string;
+        accountId?: string;
+        reflect: boolean;
+      },
+    ) => {
+      const debt = dataRef.current.debts.find((d) => d.id === debtId);
+      if (!debt) return;
+      const amount = roundMoney(input.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return;
+
+      const payment: DebtPayment = {
+        id: makeId(),
+        amount,
+        date: input.date,
+        note: input.note,
+        accountId: input.reflect ? input.accountId : undefined,
+        createdAt: Date.now(),
+      };
+
+      let tx: Transaction | null = null;
+      if (input.reflect && input.accountId) {
+        const settings = dataRef.current.settings;
+        const rate = settings.currencies.find((c) => c.code === debt.currency)?.rate ?? 1;
+        const type = debtTransactionType(debt.direction, 'payment');
+        tx = {
+          id: makeId(),
+          type,
+          amount,
+          currency: debt.currency,
+          rate: rate > 0 ? rate : 1,
+          categoryId: debtCategoryFor(type),
+          accountId: input.accountId,
+          date: input.date,
+          note: debt.person,
+          createdAt: Date.now(),
+        };
+        payment.transactionId = tx.id;
+      }
+
+      setData((prev) => ({
+        ...prev,
+        debts: prev.debts.map((d) =>
+          d.id === debtId ? { ...d, payments: [...d.payments, payment] } : d,
+        ),
+        transactions: tx ? [tx as Transaction, ...prev.transactions] : prev.transactions,
+      }));
+      if (tx) {
+        repoRef.current
+          ?.insert(tx)
+          .catch((err) => reportError('Не удалось сохранить операцию', err));
+      }
+    },
+    [reportError],
+  );
+
+  const deleteDebtPayment = useCallback((debtId: string, paymentId: string) => {
+    const debt = dataRef.current.debts.find((d) => d.id === debtId);
+    const payment = debt?.payments.find((p) => p.id === paymentId);
+    setData((prev) => ({
+      ...prev,
+      debts: prev.debts.map((d) =>
+        d.id === debtId
+          ? { ...d, payments: d.payments.filter((p) => p.id !== paymentId) }
+          : d,
+      ),
+      transactions: payment?.transactionId
+        ? prev.transactions.filter((tx) => tx.id !== payment.transactionId)
+        : prev.transactions,
+    }));
+    if (payment?.transactionId) {
+      repoRef.current
+        ?.remove(payment.transactionId)
+        .catch((err) => reportError('Не удалось удалить операцию', err));
+    }
+  }, [reportError]);
+
   const importData = useCallback(
     (raw: unknown): ImportResult => {
       const cleaned = sanitizeAppData(raw);
@@ -608,6 +788,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteGoal,
       addGoalContribution,
       deleteGoalContribution,
+      addDebt,
+      updateDebt,
+      deleteDebt,
+      addDebtPayment,
+      deleteDebtPayment,
       importData,
       replaceData,
       resetData,
@@ -639,6 +824,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteGoal,
       addGoalContribution,
       deleteGoalContribution,
+      addDebt,
+      updateDebt,
+      deleteDebt,
+      addDebtPayment,
+      deleteDebtPayment,
       importData,
       replaceData,
       resetData,
@@ -679,6 +869,11 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteGoal,
     addGoalContribution,
     deleteGoalContribution,
+    addDebt,
+    updateDebt,
+    deleteDebt,
+    addDebtPayment,
+    deleteDebtPayment,
     importData,
     replaceData,
     resetData,
@@ -706,6 +901,11 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteGoal,
     addGoalContribution,
     deleteGoalContribution,
+    addDebt,
+    updateDebt,
+    deleteDebt,
+    addDebtPayment,
+    deleteDebtPayment,
     importData,
     replaceData,
     resetData,

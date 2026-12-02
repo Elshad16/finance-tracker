@@ -48,7 +48,18 @@ import { kk } from '../src/i18n/kk';
 import { ru } from '../src/i18n/ru';
 import { pluralIndex, pluralWord, setLanguage, translate } from '../src/i18n';
 import { categoryName } from '../src/i18n/labels';
-import type { Account, Category, CurrencyDef, Goal, RecurringRule, Transaction, Transfer } from '../src/types';
+import type { Account, Category, CurrencyDef, Debt, Goal, RecurringRule, Transaction, Transfer } from '../src/types';
+import {
+  debtCategoryFor,
+  debtIsClosed,
+  debtIsOverdue,
+  debtPaidAmount,
+  debtRemaining,
+  debtsSummary,
+  debtTransactionType,
+  ensureDebtCategories,
+  openDebts,
+} from '../src/lib/debts';
 import {
   accountBalance,
   filterByAccount,
@@ -610,6 +621,119 @@ describe('счета и переводы', () => {
     expect(onlyMain.length).toBeGreaterThan(0);
     expect(onlyMain.every((tx) => (tx.accountId ?? 'main') === 'main')).toBe(true);
     expect(filterByAccount(txs, 'missing')).toHaveLength(0);
+  });
+});
+
+describe('долги', () => {
+  const rates = ratesFromCurrencies([
+    { code: 'KZT', symbol: '₸', name: 'Тенге', rate: 1 },
+    { code: 'USD', symbol: '$', name: 'Доллар', rate: 500 },
+  ]);
+
+  const baseDebt: Debt = {
+    id: 'd1',
+    direction: 'owedToMe',
+    person: 'Аскар',
+    amount: 50000,
+    currency: 'KZT',
+    note: '',
+    payments: [],
+    createdAt: 1,
+  };
+
+  it('остаток уменьшается на частичные выплаты', () => {
+    const paid: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 20000, date: '2026-11-01', note: '', createdAt: 1 },
+        { id: 'p2', amount: 5000, date: '2026-11-05', note: '', createdAt: 2 },
+      ],
+    };
+    expect(debtPaidAmount(paid)).toBe(25000);
+    expect(debtRemaining(paid)).toBe(25000);
+    expect(debtIsClosed(paid)).toBe(false);
+  });
+
+  it('долг закрывается, когда выплаты покрывают сумму', () => {
+    const closed: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p', amount: 50000, date: '2026-11-01', note: '', createdAt: 1 },
+      ],
+    };
+    expect(debtRemaining(closed)).toBe(0);
+    expect(debtIsClosed(closed)).toBe(true);
+  });
+
+  it('просрочка считается по сроку и только для открытых долгов', () => {
+    const withDue: Debt = { ...baseDebt, dueDate: '2026-11-10' };
+    expect(debtIsOverdue(withDue, '2026-11-11')).toBe(true);
+    expect(debtIsOverdue(withDue, '2026-11-10')).toBe(false);
+    expect(debtIsOverdue({ ...baseDebt }, '2030-01-01')).toBe(false);
+    expect(
+      debtIsOverdue(
+        {
+          ...withDue,
+          payments: [
+            { id: 'p', amount: 50000, date: '2026-11-01', note: '', createdAt: 1 },
+          ],
+        },
+        '2026-11-11',
+      ),
+    ).toBe(false);
+  });
+
+  it('итоги конвертируются в базовую валюту', () => {
+    const usdDebt: Debt = {
+      ...baseDebt,
+      id: 'd2',
+      direction: 'iOwe',
+      currency: 'USD',
+      amount: 100,
+    };
+    const summary = debtsSummary([baseDebt, usdDebt], rates, 'KZT', '2026-11-01');
+    expect(summary.owedToMeBase).toBe(50000);
+    expect(summary.iOweBase).toBe(50000);
+    expect(summary.owedToMeCount).toBe(1);
+    expect(summary.iOweCount).toBe(1);
+    expect(summary.overdueCount).toBe(0);
+  });
+
+  it('закрытые долги не попадают в итоги', () => {
+    const closed: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p', amount: 50000, date: '2026-11-01', note: '', createdAt: 1 },
+      ],
+    };
+    const summary = debtsSummary([closed], rates, 'KZT', '2026-11-01');
+    expect(summary.owedToMeCount).toBe(0);
+    expect(summary.owedToMeBase).toBe(0);
+  });
+
+  it('отражение долга в счёте: тип операции и системная категория', () => {
+    expect(debtTransactionType('owedToMe', 'issue')).toBe('expense');
+    expect(debtTransactionType('iOwe', 'issue')).toBe('income');
+    expect(debtTransactionType('owedToMe', 'payment')).toBe('income');
+    expect(debtTransactionType('iOwe', 'payment')).toBe('expense');
+    expect(debtCategoryFor('expense')).toBe('exp_debt');
+    expect(debtCategoryFor('income')).toBe('inc_debt');
+  });
+
+  it('ensureDebtCategories добавляет категории «Долги» ровно один раз', () => {
+    const once = ensureDebtCategories([]);
+    expect(once.map((c) => c.id)).toEqual(['exp_debt', 'inc_debt']);
+    expect(once.every((c) => c.nameKey === 'categories.debt')).toBe(true);
+    expect(ensureDebtCategories(once)).toHaveLength(2);
+  });
+
+  it('в списке открытых долгов сначала просроченные', () => {
+    const later: Debt = { ...baseDebt, id: 'a', dueDate: '2026-12-01' };
+    const overdue: Debt = { ...baseDebt, id: 'b', dueDate: '2026-11-01' };
+    const noDue: Debt = { ...baseDebt, id: 'c' };
+    const list = openDebts([later, noDue, overdue], 'owedToMe', '2026-11-15');
+    expect(list[0].id).toBe('b');
+    expect(list.map((d) => d.id)).toContain('c');
   });
 });
 

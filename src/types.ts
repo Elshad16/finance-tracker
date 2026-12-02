@@ -105,6 +105,36 @@ export interface Goal {
   contributions: GoalContribution[];
 }
 
+export type DebtDirection = 'owedToMe' | 'iOwe';
+
+export interface DebtPayment {
+  id: string;
+  amount: number;
+  date: string;
+  note: string;
+  /** Счёт, на котором отражено движение денег (если включено). */
+  accountId?: string;
+  /** id операции, созданной для этой выплаты. */
+  transactionId?: string;
+  createdAt: number;
+}
+
+export interface Debt {
+  id: string;
+  direction: DebtDirection;
+  person: string;
+  /** Изначальная сумма долга в валюте `currency`. */
+  amount: number;
+  currency: string;
+  /** Необязательный срок возврата вида YYYY-MM-DD. */
+  dueDate?: string;
+  note: string;
+  payments: DebtPayment[];
+  /** id запланированного уведомления о сроке. */
+  reminderId?: string;
+  createdAt: number;
+}
+
 export interface AppData {
   version: number;
   transactions: Transaction[];
@@ -120,6 +150,8 @@ export interface AppData {
   transfers: Transfer[];
   /** Финансовые цели и накопления (не входят в доходы/расходы). */
   goals: Goal[];
+  /** Долги: кто кому должен. */
+  debts: Debt[];
 }
 
 export interface RecurringRule {
