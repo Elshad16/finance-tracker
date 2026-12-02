@@ -17,8 +17,9 @@ import {
   totalBalanceInBase,
 } from '../lib/accounts';
 import { budgetProgress } from '../lib/budgets';
-import { currentMonthKey, monthTitle, todayISO } from '../lib/date';
+import { currentMonthKey, formatDateShort, monthTitle, todayISO } from '../lib/date';
 import { debtsSummary } from '../lib/debts';
+import { subscriptionsSummary } from '../lib/subscriptions';
 import { goalsSummary } from '../lib/goals';
 import { formatMoney, formatNumber } from '../lib/money';
 import {
@@ -44,6 +45,7 @@ export function HomeScreen({
   onOpenBudgets,
   onOpenGoals,
   onOpenDebts,
+  onOpenSubscriptions,
   accountFilter,
   onChangeAccountFilter,
 }: {
@@ -55,6 +57,7 @@ export function HomeScreen({
   onOpenBudgets: () => void;
   onOpenGoals: () => void;
   onOpenDebts: () => void;
+  onOpenSubscriptions: () => void;
   accountFilter: string;
   onChangeAccountFilter: (accountId: string) => void;
 }) {
@@ -95,6 +98,11 @@ export function HomeScreen({
   const goalsInfo = useMemo(
     () => goalsSummary(data.goals, rates, base.code),
     [data.goals, rates, base.code],
+  );
+
+  const subscriptionsInfo = useMemo(
+    () => subscriptionsSummary(data.subscriptions, rates, base.code),
+    [data.subscriptions, rates, base.code],
   );
 
   const debtsInfo = useMemo(
@@ -412,6 +420,43 @@ export function HomeScreen({
           )}
         </Pressable>
 
+        {subscriptionsInfo.upcoming.length > 0 ? (
+          <>
+            <SectionTitle action={t('home.allLink')} onAction={onOpenSubscriptions}>
+              {t('subscriptions.upcomingTitle')}
+            </SectionTitle>
+            <Pressable
+              onPress={onOpenSubscriptions}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+            >
+              {subscriptionsInfo.upcoming.slice(0, 2).map((item) => (
+                <View key={item.subscription.id} style={styles.subRow}>
+                  <Text style={styles.subIcon}>{item.subscription.icon}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.subName} numberOfLines={1}>
+                      {item.subscription.name}
+                    </Text>
+                    <Text style={styles.subMeta} numberOfLines={1}>
+                      {formatDateShort(item.date)} ·{' '}
+                      {item.daysLeft === 0
+                        ? t('subscriptions.today')
+                        : t('subscriptions.inDays', { days: item.daysLeft })}
+                    </Text>
+                  </View>
+                  <Text style={styles.subAmount} numberOfLines={1}>
+                    {formatMoney(
+                      item.subscription.amount,
+                      data.settings.currencies.find(
+                        (c) => c.code === item.subscription.currency,
+                      ),
+                    )}
+                  </Text>
+                </View>
+              ))}
+            </Pressable>
+          </>
+        ) : null}
+
         {debtsInfo.owedToMeCount + debtsInfo.iOweCount > 0 ? (
           <>
             <SectionTitle action={t('home.allLink')} onAction={onOpenDebts}>
@@ -686,6 +731,16 @@ const styles = themedStyles((colors) => ({
   debtsRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.xs },
   debtsItem: { flex: 1, alignItems: 'center', gap: 4 },
   debtsSep: { width: 1, height: 34, backgroundColor: colors.borderSoft },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  subIcon: { fontSize: 18 },
+  subName: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  subMeta: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  subAmount: { color: colors.text, fontSize: 14, fontWeight: '700', maxWidth: 120 },
   debtsLabel: { color: colors.textMuted, fontSize: 12 },
   debtsValue: { color: colors.income, fontSize: 17, fontWeight: '700' },
   featuredGoalRow: {

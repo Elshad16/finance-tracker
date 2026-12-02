@@ -95,6 +95,7 @@ export function SettingsScreen({
   onOpenRecurring,
   onOpenAccounts,
   onOpenDebts,
+  onOpenSubscriptions,
 }: {
   onOpenCategories: () => void;
   onOpenCurrencies: () => void;
@@ -103,6 +104,7 @@ export function SettingsScreen({
   onOpenRecurring: () => void;
   onOpenAccounts: () => void;
   onOpenDebts: () => void;
+  onOpenSubscriptions: () => void;
 }) {
   const { data, updateSettings, importData, resetData } = useApp();
   const { mode, setMode, accent } = useTheme();
@@ -280,6 +282,13 @@ export function SettingsScreen({
             icon="🤝"
             label={t('debts.title')}
             onPress={onOpenDebts}
+          />
+          <Divider />
+          <Row
+            icon="📦"
+            label={t('subscriptions.title')}
+            value={`${data.subscriptions.filter((s) => s.active).length}`}
+            onPress={onOpenSubscriptions}
           />
           <Divider />
           <Row
