@@ -292,7 +292,17 @@ export const en: Dictionary = {
     retry: 'Continue',
   },
   tx: { rateNote: 'at rate {{rate}}' },
-  rates: { never: 'never updated', format: '{{date}} at {{time}}' },
+  rates: {
+    never: 'never updated',
+    format: '{{date}} at {{time}}',
+    sourceNbk: 'NBK rates for {{date}}',
+    sourceFallback: 'Fallback source, updated {{date}}',
+    manual: 'manual',
+    resetAuto: 'Reset to auto',
+    manualKept: 'Auto rates updated. Currencies kept manual: {{count}}.',
+    nbkNote:
+      'The official National Bank of Kazakhstan rate is set for the next business day and differs from bank buy/sell rates.',
+  },
 
 
   currenciesScreen: {
@@ -305,7 +315,7 @@ export const en: Dictionary = {
     refreshing: 'Updating…',
     ratesTo: 'Rates to {{code}}',
     baseSuffix: '· base',
-    listHint: 'Tap a currency to edit the rate. Star makes it base. Long press to delete.',
+    listHint: 'Tap a currency to edit its rate — the rate becomes manual. Star makes it base, “Reset to auto” returns the NBK rate. Long press to delete.',
     rateTitle: '{{code}} rate to {{base}}',
     rateHint: 'How many {{base}} is 1 {{code}} worth',
     save: 'Save',
@@ -358,6 +368,8 @@ export const en: Dictionary = {
     deleteText: 'Transactions will be moved to another account.',
     archived: 'archived',
     empty: 'No accounts yet',
+    lastAccountTitle: 'Cannot delete the last account',
+    lastAccountText: 'Create another account and try again.',
     allAccounts: 'All accounts',
     transfers: 'Transfers',
     transferDeleteTitle: 'Delete transfer?',
@@ -475,6 +487,8 @@ export const en: Dictionary = {
 
   calc: {
     error: 'Error',
+    divisionByZero: 'Division by zero',
+    syntax: 'Invalid expression',
     copy: 'Copy',
     copied: 'Copied',
     history: 'Recent',

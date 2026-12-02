@@ -49,8 +49,8 @@ const TABS: Array<{ key: TabKey; icon: IconName }> = [
 ];
 
 function Shell() {
-  const { ready, notice, dismissNotice, data } = useApp();
-  const { palette } = useTheme();
+  const { ready, notice, dismissNotice, data, updateSettings } = useApp();
+  const { palette, version } = useTheme();
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<TabKey>('home');
@@ -62,7 +62,21 @@ function Shell() {
     'categories' | 'currencies' | 'budgets' | 'goals' | 'recurring' | 'accounts' | 'debts' | null
   >(null);
 
-  const [accountFilter, setAccountFilter] = useState<string>('all');
+  const [accountFilter, setAccountFilterState] = useState<string>(
+    data.settings.accountFilter ?? 'all',
+  );
+  const setAccountFilter = useCallback(
+    (id: string) => {
+      setAccountFilterState(id);
+      updateSettings({ accountFilter: id === 'all' ? undefined : id });
+    },
+    [updateSettings],
+  );
+
+  useEffect(() => {
+    if (!ready) return;
+    setAccountFilterState(data.settings.accountFilter ?? 'all');
+  }, [ready, data.settings.accountFilter]);
   const [sheetDirty, setSheetDirty] = useState(false);
   const [backHint, setBackHint] = useState<string | null>(null);
   const [exitArmed, setExitArmed] = useState(false);
@@ -148,7 +162,7 @@ function Shell() {
   const openTx = (tx: Transaction) => setSheet({ type: tx.type, initial: tx });
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View key={`theme-${version}`} style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
 
       {backHint ? (

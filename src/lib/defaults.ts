@@ -95,6 +95,35 @@ export function defaultCategories(): Category[] {
   return [...expenses, ...incomes];
 }
 
+/** Счета, которые создаются автоматически: банковский и наличные. */
+export function defaultAccounts(currency: string): Account[] {
+  return [
+    {
+      id: 'main',
+      name: 'Основной',
+      emoji: '💳',
+      color: '#4F46E5',
+      currency,
+      initialBalance: 0,
+      archived: false,
+    },
+    {
+      id: 'cash',
+      name: 'Наличные',
+      emoji: '💵',
+      color: '#10B981',
+      currency,
+      initialBalance: 0,
+      archived: false,
+    },
+  ];
+}
+
+/** Идемпотентно: если счёта нет ни одного — создаём стандартные, иначе не трогаем. */
+export function ensureDefaultAccounts(accounts: Account[], currency: string): Account[] {
+  return accounts.length > 0 ? accounts : defaultAccounts(currency);
+}
+
 export function makeInitialData(): AppData {
   return {
     version: 4,
@@ -108,7 +137,7 @@ export function makeInitialData(): AppData {
     },
     budgets: {},
     recurring: [],
-    accounts: [defaultAccount('KZT')],
+    accounts: defaultAccounts('KZT'),
     transfers: [],
     goals: [],
     debts: [],

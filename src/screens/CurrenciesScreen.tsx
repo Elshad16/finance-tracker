@@ -18,8 +18,9 @@ import { Button, Divider } from '../components/ui';
 import { useT } from '../i18n';
 import { currencyName } from '../i18n/labels';
 import { CURRENCY_CATALOG } from '../lib/defaults';
+import { formatDateShort } from '../lib/date';
 import { formatNumber, parseAmountInput } from '../lib/money';
-import { fetchRates, formatRatesUpdatedAt, mergeRates } from '../lib/rates';
+import { applyAutoRates, fetchNbkRates, formatRatesUpdatedAt } from '../lib/rates';
 import { currencyByCode } from '../lib/selectors';
 import { useApp } from '../store/AppContext';
 import { colors, radius, spacing } from '../theme';
@@ -34,8 +35,15 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
   const [rateInput, setRateInput] = useState('');
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
+  /** Последние авто-курсы из источника — чтобы «Сбросить на авто» вернуло их без сети. */
+  const [lastAutoRates, setLastAutoRates] = useState<Record<string, number> | null>(null);
 
   const base = currencyByCode(data.settings, data.settings.baseCurrency);
+
+  const autoRateFor = (code: string): number | undefined => {
+    const value = lastAutoRates?.[code];
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+  };
 
   const availableCatalog = useMemo(() => {
     const used = new Set(data.settings.currencies.map((c) => c.code));
@@ -52,10 +60,13 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
     const target = data.settings.currencies.find((c) => c.code === code);
     if (!target || target.rate <= 0) return;
     const factor = target.rate;
-    const currencies = data.settings.currencies.map((c) => ({
-      ...c,
-      rate: c.rate / factor,
-    }));
+    // Курсы пересчитываются к новой базе; у неё самой ручного курса быть не может.
+    const currencies = data.settings.currencies.map((c) =>
+      c.code === code
+        ? { ...c, rate: c.rate / factor, manualRate: undefined }
+        : { ...c, rate: c.rate / factor },
+    );
+    setLastAutoRates(null);
     replaceData({
       ...data,
       settings: { ...data.settings, baseCurrency: code, currencies },
@@ -70,16 +81,40 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
       Alert.alert(t('currenciesScreen.invalidRateTitle'), t('currenciesScreen.invalidRateText'));
       return;
     }
+    const baseCurrency = data.settings.baseCurrency;
     replaceData({
       ...data,
       settings: {
         ...data.settings,
         currencies: data.settings.currencies.map((c) =>
-          c.code === editing.code ? { ...c, rate: value } : c,
+          c.code === editing.code
+            ? {
+                ...c,
+                rate: value,
+                // Сохранённый вручную курс автообновление больше не перезапишет.
+                ...(c.code === baseCurrency ? {} : { manualRate: true }),
+              }
+            : c,
         ),
       },
     });
     setEditing(null);
+  };
+
+  /** Снимает ручной флаг: подставляем последний известный авто-курс, если он есть. */
+  const resetManualRate = (code: string) => {
+    const autoRate = autoRateFor(code);
+    replaceData({
+      ...data,
+      settings: {
+        ...data.settings,
+        currencies: data.settings.currencies.map((c) =>
+          c.code === code
+            ? { ...c, rate: autoRate ?? c.rate, manualRate: undefined }
+            : c,
+        ),
+      },
+    });
   };
 
   const removeCurrency = (code: string) => {
@@ -107,15 +142,30 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
   const refreshOnline = async () => {
     try {
       setRefreshing(true);
-      const snapshot = await fetchRates(base.code);
-      const currencies = mergeRates(data.settings.currencies, snapshot);
+      // Основной источник — официальные курсы НБ РК, при сбое — резервный er-api.
+      const auto = await fetchNbkRates(base.code);
+      setLastAutoRates(auto.rates);
+      const applied = applyAutoRates(data.settings.currencies, auto.rates, base.code, {
+        source: auto.source,
+        date: auto.date,
+      });
       replaceData({
         ...data,
-        settings: { ...data.settings, currencies, ratesUpdatedAt: snapshot.updatedAt },
+        settings: {
+          ...data.settings,
+          currencies: applied.currencies,
+          ratesUpdatedAt: new Date().toISOString(),
+          ratesSource: applied.meta.source,
+          ratesDate: applied.meta.date,
+        },
       });
+      const keptNote =
+        applied.manualKept > 0
+          ? `\n\n${t('rates.manualKept', { count: applied.manualKept })}`
+          : '';
       Alert.alert(
         t('currenciesScreen.updatedTitle'),
-        t('currenciesScreen.updatedText', { code: base.code }),
+        `${t('currenciesScreen.updatedText', { code: base.code })}${keptNote}`,
       );
     } catch (err) {
       Alert.alert(
@@ -126,6 +176,24 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
       setRefreshing(false);
     }
   };
+
+  // Под кнопкой обновления показываем, откуда курсы и на какую дату.
+  const ratesSourceLabel = (() => {
+    const { ratesSource, ratesDate, ratesUpdatedAt } = data.settings;
+    if (ratesSource === 'nbk') {
+      return t('rates.sourceNbk', {
+        date: ratesDate ? formatDateShort(ratesDate) : formatRatesUpdatedAt(ratesUpdatedAt),
+      });
+    }
+    if (ratesSource === 'er-api') {
+      return t('rates.sourceFallback', {
+        date: formatRatesUpdatedAt(ratesUpdatedAt),
+      });
+    }
+    return t('currenciesScreen.updatedAt', {
+      date: formatRatesUpdatedAt(ratesUpdatedAt),
+    });
+  })();
 
   return (
     <View style={styles.root}>
@@ -149,11 +217,6 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
             {base.code} · {base.symbol}
           </Text>
           <Text style={styles.baseHint}>{t('currenciesScreen.hint')}</Text>
-          <Text style={styles.ratesUpdated}>
-            {t('currenciesScreen.updatedAt', {
-              date: formatRatesUpdatedAt(data.settings.ratesUpdatedAt),
-            })}
-          </Text>
           <Button
             title={refreshing ? t('currenciesScreen.refreshing') : t('currenciesScreen.refresh')}
             variant="ghost"
@@ -161,6 +224,7 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
             onPress={refreshOnline}
             style={{ marginTop: spacing.md, backgroundColor: colors.surfaceAlt }}
           />
+          <Text style={styles.ratesSource}>{ratesSourceLabel}</Text>
         </View>
 
         <Text style={styles.section}>{t('currenciesScreen.ratesTo', { code: base.code })}</Text>
@@ -189,10 +253,22 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
                     <Text style={styles.name} numberOfLines={1}>
                       {currencyName(c)}
                     </Text>
+                    {!isBase && c.manualRate ? (
+                      <Text style={styles.manualBadge}>{t('rates.manual')}</Text>
+                    ) : null}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.rate}>1 = {formatNumber(c.rate, c.rate < 1 ? 4 : 2)}</Text>
                     <Text style={styles.rateSub}>{base.symbol}</Text>
+                    {!isBase && c.manualRate ? (
+                      <Pressable
+                        onPress={() => resetManualRate(c.code)}
+                        hitSlop={8}
+                        style={styles.resetBtn}
+                      >
+                        <Text style={styles.resetText}>{t('rates.resetAuto')}</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                   {!isBase ? (
                     <Pressable onPress={() => setBase(c.code)} style={styles.starBtn} hitSlop={6}>
@@ -206,6 +282,7 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
           })}
         </View>
         <Text style={styles.hint}>{t('currenciesScreen.listHint')}</Text>
+        <Text style={styles.nbkNote}>{t('rates.nbkNote')}</Text>
       </ScrollView>
 
       <Modal
@@ -291,7 +368,8 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
                         ...data.settings,
                         currencies: [
                           ...data.settings.currencies,
-                          { ...item, rate: 1 },
+                          // Если авто-курс этой валюты уже известен — сразу подставляем.
+                          { ...item, rate: autoRateFor(item.code) ?? 1 },
                         ],
                       },
                     });
@@ -351,11 +429,13 @@ const styles = themedStyles((colors) => ({
   baseLabel: { color: colors.textMuted, fontSize: 12 },
   baseValue: { color: colors.text, fontSize: 24, fontWeight: '800', marginTop: 4 },
   baseHint: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: spacing.sm },
-  ratesUpdated: {
+  ratesSource: {
     color: colors.textDim,
     fontSize: 11,
     marginTop: spacing.sm,
     fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 16,
   },
   section: {
     color: colors.textDim,
@@ -392,6 +472,20 @@ const styles = themedStyles((colors) => ({
     fontSize: 12,
     marginTop: spacing.md,
     lineHeight: 18,
+  },
+  manualBadge: {
+    color: colors.warning,
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  resetBtn: { marginTop: 4 },
+  resetText: { color: colors.primaryHi, fontSize: 10, fontWeight: '700' },
+  nbkNote: {
+    color: colors.textMuted,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: spacing.lg,
   },
   backdrop: {
     flex: 1,

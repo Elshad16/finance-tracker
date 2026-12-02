@@ -395,3 +395,40 @@ export function formatCalcResult(value: number): string {
   // Отрицательный ноль после округления показываем как «0».
   return Number(text.replace(',', '.')) === 0 ? '0' : text;
 }
+
+/**
+ * Предпросмотр для незаконченного выражения: отбрасывает хвостовые операторы
+ * и закрывает незакрытые скобки, чтобы «456+» показывало 456 мягко.
+ * Возвращает null, если считать нечего (пусто или деление на ноль).
+ */
+export function previewExpression(
+  input: string,
+): { ok: true; value: number } | null {
+  const raw = input.trim();
+  if (!raw) return null;
+
+  const closeParens = (text: string): string => {
+    let opens = 0;
+    for (const ch of text) {
+      if (ch === '(') opens += 1;
+      else if (ch === ')') opens = Math.max(0, opens - 1);
+    }
+    return text + ')'.repeat(opens);
+  };
+
+  let base = raw.replace(/[+\-−×÷*/%]+$/u, '').trimEnd();
+  if (!base) return null;
+
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const res = evaluateExpression(closeParens(base));
+    if (res.ok) return res;
+    if (res.error === 'divisionByZero') return null;
+    if (base.length <= 1) break;
+    base = base
+      .slice(0, -1)
+      .replace(/[+\-−×÷*/%\s]+$/u, '')
+      .trimEnd();
+    if (!base) break;
+  }
+  return null;
+}

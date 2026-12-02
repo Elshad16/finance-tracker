@@ -21,7 +21,7 @@ import { currentMonthKey, todayISO } from '../lib/date';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
 import { roundMoney } from '../lib/money';
-import { isRatesStale, mergeRates, fetchRates } from '../lib/rates';
+import { applyAutoRates, fetchNbkRates, isRatesStale } from '../lib/rates';
 import { applyRecurring } from '../lib/recurring';
 import { getLanguage, pluralIndex, t } from '../i18n';
 import { useTheme } from '../theme/ThemeContext';
@@ -155,9 +155,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const dismissNotice = useCallback(() => setNotice(null), []);
 
   // Акцент из настроек сразу применяется к палитре (без перезапуска).
+  // До завершения загрузки данных не трогаем палитру, чтобы не сбросить цвет.
   useEffect(() => {
+    if (!ready) return;
     setAccent(data.settings.accentColor ? normalizeHex(data.settings.accentColor) : null);
-  }, [data.settings.accentColor, setAccent]);
+  }, [ready, data.settings.accentColor, setAccent]);
 
   useEffect(() => {
     if (!notice) return;
@@ -307,18 +309,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     (async () => {
       try {
-        const snapshot = await fetchRates(settings.baseCurrency);
+        const snapshot = await fetchNbkRates(settings.baseCurrency);
         if (!alive) return;
         const current = dataRef.current.settings;
-        if (current.baseCurrency !== snapshot.base) return;
-        setData((prev) => ({
-          ...prev,
-          settings: {
-            ...prev.settings,
-            currencies: mergeRates(prev.settings.currencies, snapshot),
-            ratesUpdatedAt: snapshot.updatedAt,
-          },
-        }));
+        if (current.baseCurrency !== settings.baseCurrency) return;
+        setData((prev) => {
+          const applied = applyAutoRates(
+            prev.settings.currencies,
+            snapshot.rates,
+            prev.settings.baseCurrency,
+            { source: snapshot.source, date: snapshot.date },
+          );
+          return {
+            ...prev,
+            settings: {
+              ...prev.settings,
+              currencies: applied.currencies,
+              ratesUpdatedAt: new Date().toISOString(),
+              ratesSource: applied.meta.source,
+              ratesDate: applied.meta.date,
+            },
+          };
+        });
       } catch (err) {
         console.warn('Не удалось обновить курсы автоматически:', err);
       }

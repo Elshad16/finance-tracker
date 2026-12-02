@@ -1,4 +1,4 @@
-import { evaluateExpression, formatCalcResult } from '../src/lib/calc';
+import { evaluateExpression, formatCalcResult , previewExpression } from '../src/lib/calc';
 import type { CalcError } from '../src/lib/calc';
 
 /** Значение выражения; роняет тест, если вычислитель вернул ошибку. */
@@ -163,5 +163,39 @@ describe('formatCalcResult', () => {
 
   it('обрезает дробь до 10 знаков', () => {
     expect(formatCalcResult(1 / 3)).toBe('0,3333333333');
+  });
+});
+
+describe('предпросмотр незаконченных выражений', () => {
+  it('хвостовой оператор не мешает посчитать', () => {
+    expect(previewExpression('456+')).toEqual({ ok: true, value: 456 });
+    expect(previewExpression('5*')).toEqual({ ok: true, value: 5 });
+    expect(previewExpression('456+543')).toEqual({ ok: true, value: 999 });
+    expect(previewExpression('1+2*3+')).toEqual({ ok: true, value: 7 });
+  });
+
+  it('незакрытая скобка закрывается автоматически', () => {
+    expect(previewExpression('(2+3')).toEqual({ ok: true, value: 5 });
+    expect(previewExpression('2*(3+')).toEqual({ ok: true, value: 6 });
+  });
+
+  it('если считать нечего — null, без ошибки', () => {
+    expect(previewExpression('%')).toBeNull();
+    expect(previewExpression('')).toBeNull();
+    expect(previewExpression('   ')).toBeNull();
+    expect(previewExpression('(')).toBeNull();
+  });
+
+  it('деление на ноль в предпросмотре не считается', () => {
+    expect(previewExpression('5/0')).toBeNull();
+  });
+
+  it('длинные цепочки и десятичные', () => {
+    expect(previewExpression('1+1+1+1+1+1+1+')).toEqual({ ok: true, value: 7 });
+    const decimals = previewExpression('0,1+0,2+');
+    expect(decimals?.ok).toBe(true);
+    if (decimals?.ok) {
+      expect(formatCalcResult(decimals.value)).toBe('0,3');
+    }
   });
 });

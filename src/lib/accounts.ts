@@ -85,6 +85,11 @@ function baseCodeOf(rates: RatesMap): string {
   return entry ? entry[0] : 'KZT';
 }
 
+/** Последний оставшийся счёт удалять нельзя. */
+export function canDeleteAccount(accounts: Account[]): boolean {
+  return accounts.length > 1;
+}
+
 export function activeAccounts(accounts: Account[]): Account[] {
   return accounts.filter((account) => !account.archived);
 }

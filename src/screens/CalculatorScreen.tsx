@@ -6,7 +6,11 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 
 import { useT } from '../i18n';
-import { evaluateExpression, formatCalcResult } from '../lib/calc';
+import {
+  evaluateExpression,
+  formatCalcResult,
+  previewExpression,
+} from '../lib/calc';
 import { SectionTitle } from '../components/ui';
 import { colors, radius, spacing } from '../theme';
 
@@ -36,12 +40,22 @@ export function CalculatorScreen() {
   const [history, setHistory] = useState<HistoryItem[]>(sessionHistory);
   const [copied, setCopied] = useState(false);
 
-  const result = useMemo(() => evaluateExpression(expr), [expr]);
+  const [error, setError] = useState<string | null>(null);
+  const [committed, setCommitted] = useState(false);
+
+  const preview = useMemo(() => previewExpression(expr), [expr]);
   const resultText = !expr.trim()
     ? '0'
-    : result.ok
-      ? formatCalcResult(result.value)
-      : t('calc.error');
+    : error
+      ? error
+      : preview
+        ? formatCalcResult(preview.value)
+        : '';
+  const resultColor = error
+    ? colors.expense
+    : committed
+      ? colors.text
+      : colors.textMuted;
 
   const light = () => {
     try {
@@ -68,6 +82,8 @@ export function CalculatorScreen() {
 
   const press = (key: string) => {
     light();
+    setError(null);
+    setCommitted(false);
     if (key === 'C') {
       update('');
       return;
@@ -78,20 +94,30 @@ export function CalculatorScreen() {
     }
     if (key === '=') {
       const res = evaluateExpression(expr);
-      if (!res.ok) return;
+      if (!res.ok) {
+        setError(
+          res.error === 'divisionByZero'
+            ? t('calc.divisionByZero')
+            : t('calc.syntax'),
+        );
+        return;
+      }
       const valueText = formatCalcResult(res.value);
       sessionHistory = [{ expr, result: valueText }, ...sessionHistory].slice(0, 10);
       setHistory(sessionHistory);
       success();
       update(valueText.replace('.', ','));
+      setCommitted(true);
       return;
     }
     update(expr + key);
   };
 
   const copy = async () => {
+    const text = error ? '' : resultText;
+    if (!text) return;
     try {
-      await Clipboard.setStringAsync(resultText);
+      await Clipboard.setStringAsync(text);
       setCopied(true);
       success();
       setTimeout(() => setCopied(false), 1300);
@@ -121,7 +147,7 @@ export function CalculatorScreen() {
             {expr || '0'}
           </Text>
           <Text
-            style={styles.result}
+            style={[styles.result, { color: resultColor }]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.4}

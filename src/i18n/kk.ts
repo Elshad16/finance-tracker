@@ -294,7 +294,17 @@ export const kk: Dictionary = {
     retry: 'Жұмысты жалғастыру',
   },
   tx: { rateNote: '{{rate}} бағамы бойынша' },
-  rates: { never: 'ешқашан жаңартылмаған', format: '{{date}} {{time}}' },
+  rates: {
+    never: 'ешқашан жаңартылмаған',
+    format: '{{date}} {{time}}',
+    sourceNbk: 'ҚР ҰБ бағамдары — {{date}}',
+    sourceFallback: 'Қосалқы дереккөз, жаңартылды: {{date}}',
+    manual: 'қолмен',
+    resetAuto: 'Автоматтыға қайтару',
+    manualKept: 'Авто-бағамдар жаңартылды. Қолмен қалдырылған валюталар: {{count}}.',
+    nbkNote:
+      'ҚР Ұлттық Банкінің ресми бағамы келесі жұмыс күніне белгіленеді және банктердің сатып алу/сату бағамдарынан өзгеше болады.',
+  },
 
 
   currenciesScreen: {
@@ -307,7 +317,7 @@ export const kk: Dictionary = {
     refreshing: 'Жаңартылуда…',
     ratesTo: '{{code}} валютасына бағамдар',
     baseSuffix: '· негізгі',
-    listHint: 'Бағамды өзгерту үшін валютаны басыңыз. Жұлдызша — негізгі ету. Жою үшін ұзақ басыңыз.',
+    listHint: 'Бағамды өзгерту үшін валютаны басыңыз — бағам қолмен орнатылады. Жұлдызша — негізгі ету, «Автоматтыға қайтару» — ҰБ бағамын қайтару. Жою үшін ұзақ басыңыз.',
     rateTitle: '{{code}} → {{base}} бағамы',
     rateHint: '1 {{code}} қанша {{base}} тұрады',
     save: 'Сақтау',
@@ -360,6 +370,8 @@ export const kk: Dictionary = {
     deleteText: 'Операциялар басқа шотқа көшіріледі.',
     archived: 'мұрағатта',
     empty: 'Әзірге шот жоқ',
+    lastAccountTitle: 'Соңғы шотты жоюға болмайды',
+    lastAccountText: 'Басқа шот құрып, қайталап көріңіз.',
     allAccounts: 'Барлық шоттар',
     transfers: 'Аударымдар',
     transferDeleteTitle: 'Аударымды жою керек пе?',
@@ -478,6 +490,8 @@ export const kk: Dictionary = {
 
   calc: {
     error: 'Қате',
+    divisionByZero: 'Нөлге бөлу',
+    syntax: 'Өрнек қате',
     copy: 'Көшіру',
     copied: 'Көшірілді',
     history: 'Соңғы есептеулер',

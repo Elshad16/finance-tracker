@@ -24,7 +24,7 @@ import {
   monthlySeries,
   totalsOf,
 } from '../src/lib/selectors';
-import { defaultCategories, makeInitialData } from '../src/lib/defaults';
+import { defaultAccounts, defaultCategories, ensureDefaultAccounts, makeInitialData } from '../src/lib/defaults';
 import {
   budgetProgress,
   categoriesWithoutBudget,
@@ -64,6 +64,7 @@ import {
 } from '../src/lib/debts';
 import {
   accountBalance,
+  canDeleteAccount,
   filterByAccount,
   lastUsedAccountId,
   ratesFromCurrencies,
@@ -935,6 +936,64 @@ describe('цели: темп и обратный расчёт', () => {
   it('addMonthsISO ужимает день в коротких месяцах', () => {
     expect(addMonthsISO('2026-01-31', 1)).toBe('2026-02-28');
     expect(addMonthsISO('2028-01-31', 1)).toBe('2028-02-29');
+  });
+});
+
+describe('счета по умолчанию', () => {
+  it('создаёт «Основной» и «Наличные» в базовой валюте', () => {
+    const accounts = defaultAccounts('KZT');
+    expect(accounts.map((a) => a.id)).toEqual(['main', 'cash']);
+    expect(accounts.map((a) => a.name)).toEqual(['Основной', 'Наличные']);
+    expect(accounts.every((a) => a.currency === 'KZT')).toBe(true);
+    expect(accounts[0].emoji).toBe('💳');
+    expect(accounts[1].emoji).toBe('💵');
+  });
+
+  it('ensureDefaultAccounts идемпотентен и не трогает существующие счета', () => {
+    const once = ensureDefaultAccounts([], 'USD');
+    expect(once).toHaveLength(2);
+    expect(ensureDefaultAccounts(once, 'KZT')).toEqual(once);
+    const custom = [
+      { ...once[0], id: 'bank', name: 'Freedom Bank', currency: 'USD' },
+    ];
+    expect(ensureDefaultAccounts(custom, 'KZT')).toEqual(custom);
+  });
+
+  it('импорт старого бэкапа без счетов создаёт два счёта', () => {
+    const cleaned = sanitizeAppData({
+      transactions: [],
+      categories: defaultCategories(),
+    });
+    expect(cleaned.data.accounts.map((a) => a.id)).toEqual(['main', 'cash']);
+  });
+
+  it('существующие счета при импорте не меняются', () => {
+    const custom = [
+      {
+        id: 'bank',
+        name: 'Freedom',
+        emoji: '🏦',
+        color: '#123456',
+        currency: 'KZT',
+        initialBalance: 5,
+        archived: false,
+      },
+    ];
+    const cleaned = sanitizeAppData({ accounts: custom });
+    expect(cleaned.data.accounts).toHaveLength(1);
+    expect(cleaned.data.accounts[0].name).toBe('Freedom');
+  });
+
+  it('последний счёт удалять нельзя', () => {
+    const accounts = defaultAccounts('KZT');
+    expect(canDeleteAccount(accounts)).toBe(true);
+    expect(canDeleteAccount([accounts[0]])).toBe(false);
+    expect(canDeleteAccount([])).toBe(false);
+  });
+
+  it('акцент сохраняется в настройках и восстанавливается', () => {
+    const cleaned = sanitizeAppData({ settings: { accentColor: '#0EA5E9' } });
+    expect(cleaned.data.settings.accentColor).toBe('#0EA5E9');
   });
 });
 

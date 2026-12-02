@@ -1,5 +1,8 @@
 export type TxType = 'expense' | 'income';
 
+/** Источник автоматического обновления курсов: Нацбанк РК или резервный сервис. */
+export type RatesSource = 'nbk' | 'er-api';
+
 export interface Category {
   id: string;
   name: string;
@@ -18,6 +21,8 @@ export interface CurrencyDef {
   nameKey?: string;
   /** Сколько единиц базовой валюты стоит 1 единица этой валюты. Для базовой = 1. */
   rate: number;
+  /** Курс задан вручную: автообновление его не перезаписывает. */
+  manualRate?: boolean;
 }
 
 export interface ReminderSettings {
@@ -38,6 +43,12 @@ export interface Settings {
   reminder: ReminderSettings;
   /** ISO-время последнего успешного обновления курсов из интернета. */
   ratesUpdatedAt?: string;
+  /** Источник последнего успешного автообновления курсов. */
+  ratesSource?: RatesSource;
+  /** Дата курса НБ РК в формате YYYY-MM-DD. */
+  ratesDate?: string;
+  /** Выбранный на главной счёт: id счёта или undefined («Все счета»). */
+  accountFilter?: string;
 }
 
 export interface Transaction {

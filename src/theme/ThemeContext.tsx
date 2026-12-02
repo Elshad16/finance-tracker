@@ -18,6 +18,8 @@ const STORAGE_KEY = 'finance-theme/v1';
 interface ThemeContextValue {
   mode: ThemeMode;
   palette: Palette;
+  /** Растёт при каждой смене палитры: можно перемонтировать поддерево. */
+  version: number;
   /** Выбранный пользователем акцент (null — цвет по умолчанию). */
   accent: string | null;
   setMode: (mode: ThemeMode) => void;
@@ -30,6 +32,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>('light');
   const [accent, setAccentState] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   const palette = useMemo(
     () => withAccent(paletteForMode(mode, systemScheme), accent),
@@ -38,6 +41,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Применяем палитру до отрисовки детей: стили и цвета читают её синхронно.
   setPalette(palette);
+
+  // Каждая новая палитра увеличивает версию: AppShell перемонтирует поддерево,
+  // поэтому смена акцента применяется сразу на всех экранах, чипах и кнопках.
+  useEffect(() => {
+    setVersion((v) => v + 1);
+  }, [palette]);
 
   useEffect(() => {
     let alive = true;
@@ -64,8 +73,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ mode, palette, accent, setMode, setAccent }),
-    [mode, palette, accent, setMode, setAccent],
+    () => ({ mode, palette, version, accent, setMode, setAccent }),
+    [mode, palette, version, accent, setMode, setAccent],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

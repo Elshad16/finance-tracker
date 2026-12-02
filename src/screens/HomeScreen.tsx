@@ -85,8 +85,8 @@ export function HomeScreen({
 
   const budgets = useMemo(
     () =>
-      budgetProgress(data.transactions, data.budgets, monthKey, data.categories).slice(0, 3),
-    [data.transactions, data.budgets, data.categories, monthKey],
+      budgetProgress(accountTxs, data.budgets, monthKey, data.categories).slice(0, 3),
+    [accountTxs, data.budgets, data.categories, monthKey],
   );
   const rates = useMemo(
     () => ratesFromCurrencies(data.settings.currencies),
@@ -197,7 +197,12 @@ export function HomeScreen({
 
         <View style={styles.wallet}>
           <View style={styles.walletTop}>
-            <Text style={styles.walletLabel}>{t('home.totalBalance')}</Text>
+            <Text style={styles.walletLabel} numberOfLines={1} ellipsizeMode="tail">
+              {accountFilter === 'all'
+                ? t('home.totalBalance')
+                : (data.accounts.find((account) => account.id === accountFilter)?.name ??
+                  t('accounts.allAccounts'))}
+            </Text>
             <Pressable
               onPress={() => setCurrencyPickerOpen(true)}
               style={({ pressed }) => [styles.walletBadge, pressed && { opacity: 0.7 }]}

@@ -1,6 +1,6 @@
 import { normalizeHex } from '../lib/accent';
 import { ensureDebtCategories } from '../lib/debts';
-import { defaultAccount, makeInitialData } from '../lib/defaults';
+import { defaultAccounts, makeInitialData } from '../lib/defaults';
 import type {
   AppData,
   Account,
@@ -86,7 +86,7 @@ export function sanitizeRecurring(raw: unknown): RecurringRule[] {
 }
 
 export function sanitizeAccounts(raw: unknown, currency: string): Account[] {
-  if (!Array.isArray(raw)) return [defaultAccount(currency)];
+  if (!Array.isArray(raw)) return defaultAccounts(currency);
   const list = raw.filter(
     (a): a is Account =>
       !!a &&
@@ -95,7 +95,7 @@ export function sanitizeAccounts(raw: unknown, currency: string): Account[] {
       typeof (a as Account).name === 'string' &&
       typeof (a as Account).currency === 'string',
   );
-  return list.length > 0 ? list : [defaultAccount(currency)];
+  return list.length > 0 ? list : defaultAccounts(currency);
 }
 
 export function sanitizeTransfers(raw: unknown, accountIds: Set<string>): Transfer[] {

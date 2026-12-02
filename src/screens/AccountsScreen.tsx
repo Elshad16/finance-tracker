@@ -75,6 +75,10 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
   };
 
   const askDeleteAccount = (account: Account) => {
+    if (data.accounts.length <= 1) {
+      Alert.alert(t('accounts.lastAccountTitle'), t('accounts.lastAccountText'));
+      return;
+    }
     const fallback = data.accounts.find((a) => a.id !== account.id);
     const hasData =
       data.transactions.some((tx) => (tx.accountId ?? 'main') === account.id) ||
