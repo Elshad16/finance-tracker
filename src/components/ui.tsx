@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 
 import { readableTextColor } from '../lib/accent';
+import { normalizeIcon } from '../lib/icons';
+import { Icon } from './Icon';
 import { colors, font, radius, spacing } from '../theme';
 
 export function Card({
@@ -164,7 +166,7 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.empty}>
-      <Text style={styles.emptyIcon}>{icon}</Text>
+      <Icon name={normalizeIcon(undefined, icon, 'tag')} size={40} color={colors.textMuted} />
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
     </View>

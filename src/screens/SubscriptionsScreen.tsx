@@ -13,7 +13,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarModal } from '../components/CalendarModal';
+import { Icon, type IconName } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { normalizeIcon } from '../lib/icons';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { useT } from '../i18n';
 import { ratesFromCurrencies } from '../lib/accounts';
@@ -133,7 +135,11 @@ export function SubscriptionsScreen({ onClose }: { onClose: () => void }) {
                   style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
                 >
                   <View style={styles.iconBox}>
-                    <Text style={styles.iconText}>{subscription.icon}</Text>
+                    <Icon
+                      name={normalizeIcon(subscription.icon, undefined, 'package')}
+                      size={20}
+                      color={colors.textDim}
+                    />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.name} numberOfLines={1}>
@@ -214,7 +220,7 @@ function SubscriptionEditor({
   const insets = useSafeAreaInsets();
   const expenseCategories = categories.filter((c) => c.type === 'expense');
   const [name, setName] = useState('');
-  const [icon, setIcon] = useState('📦');
+  const [icon, setIcon] = useState<IconName>('package');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(baseCurrency);
   const [period, setPeriod] = useState<SubscriptionPeriod>('month');
@@ -229,7 +235,7 @@ function SubscriptionEditor({
   React.useEffect(() => {
     if (!visible) return;
     setName(subscription?.name ?? '');
-    setIcon(subscription?.icon ?? '📦');
+    setIcon(normalizeIcon(subscription?.icon, undefined, 'package'));
     setAmount(subscription ? String(subscription.amount).replace('.', ',') : '');
     setCurrency(subscription?.currency ?? baseCurrency);
     setPeriod(subscription?.period ?? 'month');
@@ -363,7 +369,7 @@ function SubscriptionEditor({
                     style={[styles.chip, a.id === accountId && styles.chipActive]}
                   >
                     <Text style={[styles.chipText, a.id === accountId && styles.chipTextActive]}>
-                      {a.emoji} {a.name}
+                      {a.name}
                     </Text>
                   </Pressable>
                 ))}

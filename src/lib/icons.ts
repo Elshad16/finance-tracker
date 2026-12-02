@@ -166,6 +166,14 @@ const EMOJI_TO_ICON: Record<string, IconName> = {
   '🧑': 'user',
   '⭐': 'star',
   '✨': 'star',
+  '🔍': 'search',
+  '🧾': 'tag',
+  '🗂': 'tag',
+  '📅': 'calendar',
+  '🗓': 'calendar',
+  '🔁': 'repeat',
+  '📊': 'chart',
+  '★': 'star',
 };
 
 const KEY_SET = new Set<string>(CATEGORY_ICONS);
@@ -188,6 +196,7 @@ export function normalizeIcon(
   fallback: IconName = 'tag',
 ): IconName {
   if (isValidIconKey(icon)) return icon;
+  if (isValidIconKey(emoji)) return emoji;
   return iconFromEmoji(icon) ?? iconFromEmoji(emoji) ?? fallback;
 }
 

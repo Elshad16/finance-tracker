@@ -6,6 +6,7 @@ import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { Icon, type IconName } from '../components/Icon';
 import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
+import { normalizeIcon } from '../lib/icons';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
 import { EmptyState, Chip, SectionTitle } from '../components/ui';
@@ -204,7 +205,7 @@ export function HomeScreen({
             .map((account) => (
               <Chip
                 key={account.id}
-                label={`${account.emoji} ${account.name}`}
+                label={account.name}
                 active={accountFilter === account.id}
                 onPress={() => onChangeAccountFilter(account.id)}
               />
@@ -324,7 +325,11 @@ export function HomeScreen({
                 return (
                   <View key={item.categoryId} style={index > 0 ? styles.budgetSpaced : undefined}>
                     <View style={styles.budgetTop}>
-                      <Text style={styles.budgetEmoji}>{category?.icon ?? '🎯'}</Text>
+                      <Icon
+              name={normalizeIcon(category?.icon, undefined, 'tag')}
+              size={16}
+              color={category?.color ?? colors.textDim}
+            />
                       <Text style={styles.budgetName} numberOfLines={1}>
                         {categoryName(category)}
                       </Text>
@@ -376,7 +381,7 @@ export function HomeScreen({
         >
           {goalsInfo.totalCount === 0 ? (
             <View style={styles.goalsEmptyRow}>
-              <Text style={styles.goalsEmptyEmoji}>🎯</Text>
+              <Icon name="target" size={22} color={colors.textDim} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.goalsEmptyTitle}>{t('home.goalsEmptyTitle')}</Text>
                 <Text style={styles.goalsEmptyText}>{t('home.goalsEmptyText')}</Text>
@@ -410,7 +415,15 @@ export function HomeScreen({
               </View>
               {goalsInfo.featured ? (
                 <View style={styles.featuredGoalRow}>
-                  <Text style={styles.featuredEmoji}>{goalsInfo.featured.goal.emoji}</Text>
+                  <Icon
+                    name={normalizeIcon(
+                      goalsInfo.featured.goal.icon,
+                      goalsInfo.featured.goal.emoji,
+                      'target',
+                    )}
+                    size={14}
+                    color={colors.text}
+                  />
                   <Text style={styles.featuredName} numberOfLines={1}>
                     {t('home.goalsNearest', { name: goalsInfo.featured.goal.name })}
                   </Text>
@@ -438,7 +451,7 @@ export function HomeScreen({
               style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
             >
               <View style={styles.subRow}>
-                <Text style={styles.subIcon}>💼</Text>
+                <Icon name="briefcase" size={18} color={colors.textDim} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.subName}>{t('work.totalIncome')}</Text>
                   <Text style={styles.subMeta} numberOfLines={1}>
@@ -465,7 +478,11 @@ export function HomeScreen({
             >
               {subscriptionsInfo.upcoming.slice(0, 2).map((item) => (
                 <View key={item.subscription.id} style={styles.subRow}>
-                  <Text style={styles.subIcon}>{item.subscription.icon}</Text>
+                  <Icon
+                    name={normalizeIcon(item.subscription.icon, undefined, 'package')}
+                    size={18}
+                    color={colors.textDim}
+                  />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.subName} numberOfLines={1}>
                       {item.subscription.name}

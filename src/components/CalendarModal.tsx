@@ -1,6 +1,8 @@
 import { themedStyles } from '../theme';
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Icon } from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -88,7 +90,7 @@ export function CalendarModal({
             hitSlop={10}
             style={styles.navBtn}
           >
-            <Text style={styles.navText}>‹</Text>
+            <Icon name="chevronLeft" size={20} color={colors.text} />
           </Pressable>
           <Text style={styles.title}>{monthTitle(cursor)}</Text>
           <Pressable
@@ -96,7 +98,7 @@ export function CalendarModal({
             hitSlop={10}
             style={styles.navBtn}
           >
-            <Text style={styles.navText}>›</Text>
+            <Icon name="chevronRight" size={20} color={colors.text} />
           </Pressable>
         </View>
 

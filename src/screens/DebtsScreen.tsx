@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarModal } from '../components/CalendarModal';
+import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { useT } from '../i18n';
@@ -369,7 +370,6 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
                             <Text style={styles.paymentMeta} numberOfLines={1}>
                               {formatDateShort(payment.date)}
                               {payment.note ? ` · ${payment.note}` : ''}
-                              {payment.accountId ? ' · 💳' : ''}
                             </Text>
                           </View>
                           <Text style={styles.paymentDelete}>{t('common.edit')}</Text>
@@ -559,7 +559,7 @@ function DebtEditor({
                   }}
                   hitSlop={8}
                 >
-                  <Text style={styles.clearDate}>×</Text>
+                  <Icon name="close" size={18} color={colors.textMuted} />
                 </Pressable>
               ) : null}
             </Pressable>
@@ -616,7 +616,7 @@ function DebtEditor({
                           a.id === accountId && styles.chipTextActive,
                         ]}
                       >
-                        {a.emoji} {a.name}
+                        {a.name}
                       </Text>
                     </Pressable>
                   ))}
@@ -831,7 +831,7 @@ function PaymentModal({
                           a.id === accountId && styles.chipTextActive,
                         ]}
                       >
-                        {a.emoji} {a.name}
+                        {a.name}
                       </Text>
                     </Pressable>
                   ))}

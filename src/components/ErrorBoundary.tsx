@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, font, radius, spacing } from '../theme';
+import { Icon } from './Icon';
 import { t } from '../i18n';
 
 interface Props {
@@ -36,7 +37,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
     return (
       <View style={styles.root}>
-        <Text style={styles.icon}>😵</Text>
+        <Icon name="alert" size={40} color={colors.danger} />
         <Text style={styles.title}>{t('errors.title')}</Text>
         <Text style={styles.text}>{t('errors.text')}</Text>
         <ScrollView style={styles.errorBox} contentContainerStyle={{ padding: spacing.md }}>

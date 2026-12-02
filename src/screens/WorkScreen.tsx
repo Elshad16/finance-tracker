@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarModal } from '../components/CalendarModal';
+import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { useT } from '../i18n';
@@ -251,7 +252,7 @@ export function WorkScreen({ onClose }: { onClose: () => void }) {
                   <Text style={styles.rowDate}>{formatDateShort(day.date)}</Text>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     {formatNumber(rate.hours, 1)} ч · {formatMoney(rate.gross, base)}
-                    {day.transactionId ? ' · 💳' : ''}
+                    
                   </Text>
                 </View>
                 <Text style={styles.rowIncome} numberOfLines={1}>
@@ -413,7 +414,7 @@ function WorkEditor({
                   hitSlop={6}
                   style={styles.intervalRemove}
                 >
-                  <Text style={styles.intervalRemoveText}>×</Text>
+                  <Icon name="close" size={18} color={colors.expense} />
                 </Pressable>
               </View>
             ))}
@@ -462,7 +463,7 @@ function WorkEditor({
                       <Text
                         style={[styles.chipText, a.id === accountId && styles.chipTextActive]}
                       >
-                        {a.emoji} {a.name}
+                        {a.name}
                       </Text>
                     </Pressable>
                   ))}

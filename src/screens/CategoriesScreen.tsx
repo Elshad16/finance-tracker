@@ -24,11 +24,7 @@ import { categoryPalette, colors, radius, spacing } from '../theme';
 import { useApp } from '../store/AppContext';
 import type { Category, TxType } from '../types';
 
-const EMOJIS = [
-  '🛒', '☕', '🚌', '🏠', '💡', '📱', '💊', '👕', '🎮', '🧸',
-  '📚', '🎁', '✈️', '💅', '🔄', '📦', '💰', '💻', '🏷️', '🏦',
-  '➕', '🍔', '🚕', '⛽️', '🎬', '🐶', '🏋️', '🎓', '💎', '🧾',
-];
+const EMOJIS: IconName[] = CATEGORY_ICONS;
 
 export function CategoriesScreen({ onClose }: { onClose: () => void }) {
   const { data, addCategory, updateCategory, deleteCategory } = useApp();

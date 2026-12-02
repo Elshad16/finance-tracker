@@ -73,7 +73,7 @@ describe('Приложение «Финансы»', () => {
     expect(
       await view.findByText('Лимит на месяц в', { exact: false }, FIND),
     ).toBeTruthy();
-    await fireEvent.press(view.getByText('‹ Назад'));
+    await fireEvent.press(view.getByText('Назад'));
 
     await fireEvent.press(await view.findByText('Регулярные операции', {}, FIND));
     expect(
@@ -117,7 +117,7 @@ describe('Приложение «Финансы»', () => {
     expect(badges.length).toBeGreaterThan(0);
     expect(view.getByText('Достигнуто 1 из 1')).toBeTruthy();
 
-    await fireEvent.press(view.getByText('‹ Назад'));
+    await fireEvent.press(view.getByText('Назад'));
     expect(await view.findByText('Ближайшая цель: Отпуск', {}, FIND)).toBeTruthy();
   });
 });

@@ -12,11 +12,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarModal } from '../components/CalendarModal';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { useT } from '../i18n';
 import { withAlpha } from '../lib/accent';
+import { CATEGORY_ICONS, normalizeIcon } from '../lib/icons';
 import { convertCurrency, ratesFromCurrencies } from '../lib/accounts';
 import { formatDateShort, todayISO } from '../lib/date';
 import {
@@ -34,7 +35,7 @@ import { useApp } from '../store/AppContext';
 import { categoryPalette, colors, radius, spacing, themedStyles } from '../theme';
 import type { Account, CurrencyDef, Goal } from '../types';
 
-const GOAL_EMOJIS = ['🎯', '💻', '🚗', '🏠', '✈️', '📱', '🎓', '💍', '🏖️', '🛡️', '💎', '🏦'];
+const GOAL_EMOJIS: IconName[] = CATEGORY_ICONS;
 
 type ContributionMode = 'deposit' | 'withdraw';
 
@@ -294,7 +295,11 @@ function GoalCard({
     >
       <View style={styles.goalTop}>
         <View style={[styles.avatar, { backgroundColor: withAlpha(goal.color, 0.16) }]}>
-          <Text style={styles.avatarEmoji}>{goal.emoji}</Text>
+          <Icon
+            name={normalizeIcon(goal.icon, goal.emoji, 'target')}
+            size={22}
+            color={goal.color}
+          />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.goalName} numberOfLines={1}>
@@ -463,7 +468,7 @@ function GoalEditorModal({
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('🎯');
+  const [emoji, setEmoji] = useState<IconName>('target');
   const [color, setColor] = useState<string>(categoryPalette[7]);
   const [target, setTarget] = useState('');
   const [currency, setCurrency] = useState(defaultCurrency);
@@ -473,7 +478,7 @@ function GoalEditorModal({
   useEffect(() => {
     if (!visible) return;
     setName(goal?.name ?? '');
-    setEmoji(goal?.emoji ?? '🎯');
+    setEmoji(normalizeIcon(goal?.icon, goal?.emoji, 'target'));
     setColor(goal?.color ?? categoryPalette[7]);
     setTarget(goal ? String(goal.targetAmount).replace('.', ',') : '');
     setCurrency(goal?.currency ?? defaultCurrency);
@@ -567,7 +572,7 @@ function GoalEditorModal({
                   onPress={() => setEmoji(item)}
                   style={[styles.emojiCell, item === emoji && styles.emojiCellActive]}
                 >
-                  <Text style={styles.emojiGlyph}>{item}</Text>
+                  <Icon name={item} size={22} color={item === emoji ? colors.primaryHi : colors.textDim} />
                 </Pressable>
               ))}
             </View>
@@ -677,7 +682,11 @@ function GoalDetailModal({
           <View style={styles.handle} />
           <View style={styles.detailHeader}>
             <View style={[styles.avatar, { backgroundColor: withAlpha(goal.color, 0.16) }]}>
-              <Text style={styles.avatarEmoji}>{goal.emoji}</Text>
+              <Icon
+                name={normalizeIcon(goal.icon, goal.emoji, 'target')}
+                size={22}
+                color={goal.color}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.detailTitle} numberOfLines={1}>
@@ -852,7 +861,7 @@ function ContributionModal({
           <View style={styles.handle} />
           <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.sheetTitle}>
-              {goal.emoji} {goal.name}
+              {goal.name}
             </Text>
 
             <Segmented
@@ -894,7 +903,7 @@ function ContributionModal({
                   style={[styles.chip, a.id === accountId && styles.chipActive]}
                 >
                   <Text style={[styles.chipText, a.id === accountId && styles.chipTextActive]}>
-                    {a.emoji} {a.name}
+                    {a.name}
                   </Text>
                 </Pressable>
               ))}

@@ -15,6 +15,7 @@ import {
 
 import { CurrencyPill, CurrencyPickerModal } from '../components/CurrencyPicker';
 import { CalendarModal } from '../components/CalendarModal';
+import { Icon } from '../components/Icon';
 import { Keypad } from '../components/Keypad';
 import { ScreenModal } from '../components/ScreenModal';
 import { CategoryAvatar } from '../components/TxRow';
@@ -301,7 +302,7 @@ export function AddTransactionSheet({
                       ]}
                       numberOfLines={1}
                     >
-                      {account.emoji} {account.name}
+                      {account.name}
                     </Text>
                   </Pressable>
                 );
@@ -335,7 +336,7 @@ export function AddTransactionSheet({
               onPress={() => setShowCalendar(true)}
               style={({ pressed }) => [styles.metaBtn, pressed && { opacity: 0.7 }]}
             >
-              <Text style={styles.metaIcon}>📅</Text>
+              <Icon name="calendar" size={16} color={colors.textDim} />
               <Text style={styles.metaText} numberOfLines={1}>
                 {formatDayHeader(date)}
               </Text>

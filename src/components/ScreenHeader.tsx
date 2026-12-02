@@ -1,6 +1,8 @@
 import { themedStyles } from '../theme';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
+
+import { Icon } from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '../i18n';
@@ -46,9 +48,12 @@ export function ScreenHeader({
             accessibilityRole="button"
             style={styles.backBtn}
           >
-            <Text style={styles.backText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-              {`‹ ${backLabel ?? t('common.back')}`}
-            </Text>
+            <View style={styles.backRow}>
+              <Icon name="chevronLeft" size={18} color={colors.textDim} />
+              <Text style={styles.backText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                {backLabel ?? t('common.back')}
+              </Text>
+            </View>
           </Pressable>
         ) : null}
       </View>
@@ -108,6 +113,7 @@ const styles = themedStyles((colors) => ({
     minHeight: 44,
     justifyContent: 'center',
   },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   backText: { color: colors.textDim, fontSize: 15 },
   title: {
     flex: 1,

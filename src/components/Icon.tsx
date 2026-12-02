@@ -49,7 +49,13 @@ export type IconName =
   | 'fuel'
   | 'tools'
   | 'user'
-  | 'star';
+  | 'star'
+  | 'clock'
+  | 'globe'
+  | 'download'
+  | 'upload'
+  | 'trash'
+  | 'alert';
 
 interface IconDef {
   paths?: string[];
@@ -245,6 +251,23 @@ const ICONS: Record<IconName, IconDef> = {
   },
   star: {
     paths: ['M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z'],
+  },
+  clock: {
+    paths: ['M12 7.5V12l3 2'],
+    circles: [{ cx: 12, cy: 12, r: 8.5 }],
+  },
+  globe: {
+    paths: ['M3.5 12h17M12 3.5c2.5 2.3 4 5.3 4 8.5s-1.5 6.2-4 8.5c-2.5-2.3-4-5.3-4-8.5s1.5-6.2 4-8.5Z'],
+    circles: [{ cx: 12, cy: 12, r: 8.5 }],
+  },
+  download: { paths: ['M12 4v11M7.5 10.5 12 15l4.5-4.5', 'M5 19.5h14'] },
+  upload: { paths: ['M12 15V4M7.5 8.5 12 4l4.5 4.5', 'M5 19.5h14'] },
+  trash: {
+    paths: ['M4.5 7h15M9 4.5h6M6.5 7l1 13h9l1-13', 'M10 11v5M14 11v5'],
+  },
+  alert: {
+    paths: ['M12 3.5 21 19.5H3z', 'M12 9v4.5'],
+    circles: [{ cx: 12, cy: 16.7, r: 0.6 }],
   },
 };
 

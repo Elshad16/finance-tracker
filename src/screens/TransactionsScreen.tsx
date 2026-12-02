@@ -175,7 +175,7 @@ export function TransactionsScreen({
           .map((account) => (
             <Chip
               key={account.id}
-              label={`${account.emoji} ${account.name}`}
+              label={account.name}
               active={accountFilter === account.id}
               onPress={() => onChangeAccountFilter(account.id)}
             />

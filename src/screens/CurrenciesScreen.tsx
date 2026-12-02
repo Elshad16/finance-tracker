@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Divider } from '../components/ui';
+import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useT } from '../i18n';
 import { currencyName } from '../i18n/labels';
@@ -270,7 +271,7 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
                   </View>
                   {!isBase ? (
                     <Pressable onPress={() => setBase(c.code)} style={styles.starBtn} hitSlop={6}>
-                      <Text style={styles.star}>★</Text>
+                      <Icon name="star" size={14} color={colors.primaryHi} />
                     </Pressable>
                   ) : null}
                 </Pressable>

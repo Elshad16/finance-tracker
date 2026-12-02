@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { useT } from '../i18n';
 import { TimePickerModal } from '../components/TimePickerModal';
 import { Card, Divider, SectionTitle, Segmented } from '../components/ui';
@@ -50,7 +50,7 @@ function Row({
   danger,
   right,
 }: {
-  icon: string;
+  icon: IconName;
   label: string;
   value?: string;
   onPress?: () => void;
@@ -60,7 +60,7 @@ function Row({
   const content = (
     <View style={styles.row}>
       <View style={styles.rowIcon}>
-        <Text style={styles.rowIconText}>{icon}</Text>
+        <Icon name={icon} size={18} color={danger ? colors.expense : colors.textDim} />
       </View>
       <View style={{ flex: 1 }}>
         <Text
@@ -76,7 +76,8 @@ function Row({
           {value}
         </Text>
       ) : null}
-      {right ?? (onPress ? <Text style={styles.chevron}>›</Text> : null)}
+      {right ??
+        (onPress ? <Icon name="chevronRight" size={16} color={colors.textMuted} /> : null)}
     </View>
   );
   if (!onPress) return content;
@@ -260,69 +261,69 @@ export function SettingsScreen({
         <SectionTitle>{t('settings.money')}</SectionTitle>
         <Card style={styles.card}>
           <Row
-            icon="₸"
+            icon="cash"
             label={t('settings.baseCurrency')}
             value={`${base.code} ${base.symbol}`}
             onPress={onOpenCurrencies}
           />
           <Divider />
           <Row
-            icon="💱"
+            icon="percent"
             label={t('settings.currenciesRates')}
             value={`${data.settings.currencies.length}`}
             onPress={onOpenCurrencies}
           />
           <Divider />
           <Row
-            icon="💳"
+            icon="card"
             label={t('accounts.title')}
             value={`${data.accounts.length}`}
             onPress={onOpenAccounts}
           />
           <Divider />
           <Row
-            icon="🤝"
+            icon="handshake"
             label={t('debts.title')}
             onPress={onOpenDebts}
           />
           <Divider />
           <Row
-            icon="📦"
+            icon="package"
             label={t('subscriptions.title')}
             value={`${data.subscriptions.filter((s) => s.active).length}`}
             onPress={onOpenSubscriptions}
           />
           <Divider />
           <Row
-            icon="💼"
+            icon="briefcase"
             label={t('work.title')}
             value={`${data.workDays.length}`}
             onPress={onOpenWork}
           />
           <Divider />
           <Row
-            icon="🗂"
+            icon="tag"
             label={t('settings.categoriesTitle')}
             value={`${data.categories.length}`}
             onPress={onOpenCategories}
           />
           <Divider />
           <Row
-            icon="🎯"
+            icon="target"
             label={t('settings.budgetsTitle')}
             value={`${Object.keys(data.budgets).length}`}
             onPress={onOpenBudgets}
           />
           <Divider />
           <Row
-            icon="🏆"
+            icon="star"
             label={t('settings.goalsTitle')}
             value={`${data.goals.length}`}
             onPress={onOpenGoals}
           />
           <Divider />
           <Row
-            icon="🔁"
+            icon="repeat"
             label={t('settings.recurringTitle')}
             value={`${data.recurring.length}`}
             onPress={onOpenRecurring}
@@ -332,7 +333,7 @@ export function SettingsScreen({
         <SectionTitle>{t('settings.remindersTitle')}</SectionTitle>
         <Card style={styles.card}>
           <Row
-            icon="🔔"
+            icon="bell"
             label={t('settings.remindToggle')}
             right={
               <Switch
@@ -345,7 +346,7 @@ export function SettingsScreen({
           />
           <Divider />
           <Row
-            icon="🕗"
+            icon="clock"
             label={t('settings.reminderTime')}
             value={`${String(reminder.hour).padStart(2, '0')}:${String(
               reminder.minute,
@@ -354,7 +355,7 @@ export function SettingsScreen({
           />
           <Divider />
           <Row
-            icon="🌙"
+            icon="calendar"
             label={t('settings.digestToggle')}
             right={
               <Switch
@@ -367,7 +368,7 @@ export function SettingsScreen({
           />
           <Divider />
           <Row
-            icon="🕘"
+            icon="clock"
             label={t('settings.digestTime')}
             value={`${String(digest.hour).padStart(2, '0')}:${String(
               digest.minute,
@@ -376,7 +377,7 @@ export function SettingsScreen({
           />
           <Divider />
           <Row
-            icon="📊"
+            icon="chart"
             label={t('settings.notifStatus')}
             value={
               diag
@@ -390,17 +391,17 @@ export function SettingsScreen({
           />
           <Divider />
           <Row
-            icon="🗓"
+            icon="calendar"
             label={t('settings.notifScheduled')}
             value={String(diag?.scheduled ?? 0)}
           />
           <Divider />
-          <Row icon="🚀" label={t('settings.notifTest')} onPress={testNotification} />
+          <Row icon="bell" label={t('settings.notifTest')} onPress={testNotification} />
           {diag?.permission === 'denied' ? (
             <>
               <Divider />
               <Row
-                icon="⚙️"
+                icon="settings"
                 label={t('settings.notifOpenSettings')}
                 onPress={openSystemSettings}
               />
@@ -525,15 +526,15 @@ export function SettingsScreen({
         <SectionTitle>{t('settings.dataTitle')}</SectionTitle>
         <Card style={styles.card}>
           <Row
-            icon="⬆️"
+            icon="upload"
             label={busy ? t('settings.exporting') : t('settings.exportAction')}
             onPress={busy ? undefined : doExport}
           />
           <Divider />
-          <Row icon="⬇️" label={t('settings.importAction')} onPress={doImport} />
+          <Row icon="download" label={t('settings.importAction')} onPress={doImport} />
           <Divider />
           <Row
-            icon="🗑"
+            icon="trash"
             label={t('settings.deleteAllAction')}
             onPress={doReset}
             danger

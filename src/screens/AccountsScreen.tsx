@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, Divider, EmptyState, SectionTitle } from '../components/ui';
 import { useT } from '../i18n';
@@ -22,6 +22,7 @@ import {
   totalBalanceInBase,
 } from '../lib/accounts';
 import { formatDateShort, todayISO } from '../lib/date';
+import { CATEGORY_ICONS, iconForAccount, normalizeIcon } from '../lib/icons';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { useApp } from '../store/AppContext';
 import { colors, radius, spacing } from '../theme';
@@ -174,7 +175,11 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
                 style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]}
               >
                 <View style={[styles.avatar, { backgroundColor: `${account.color}22` }]}>
-                  <Text style={styles.avatarEmoji}>{account.emoji}</Text>
+                  <Icon
+                    name={iconForAccount(account.id, account.emoji)}
+                    size={20}
+                    color={account.color}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name} numberOfLines={1}>
@@ -214,11 +219,11 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
                   style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]}
                 >
                   <View style={[styles.avatar, { backgroundColor: colors.surfaceAlt }]}>
-                    <Text style={styles.avatarEmoji}>🔁</Text>
+                    <Icon name="repeat" size={20} color={colors.textDim} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.name} numberOfLines={1}>
-                      {from?.emoji ?? ''} {from?.name ?? '—'} → {to?.emoji ?? ''}{' '}
+                      {from?.name ?? '—'} → {to?.name ?? '—'}
                       {to?.name ?? '—'}
                     </Text>
                     <Text style={styles.meta}>{formatDateShort(transfer.date)}</Text>
@@ -292,6 +297,7 @@ function AccountEditor({
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('💳');
+  const [icon, setIcon] = useState<IconName>('card');
   const [currency, setCurrency] = useState(defaultCurrency);
   const [initial, setInitial] = useState('');
 
@@ -299,6 +305,7 @@ function AccountEditor({
     if (!visible) return;
     setName(account?.name ?? '');
     setEmoji(account?.emoji ?? '💳');
+    setIcon(normalizeIcon(account?.icon, account?.emoji, 'card'));
     setCurrency(account?.currency ?? defaultCurrency);
     setInitial(account ? String(account.initialBalance).replace('.', ',') : '');
   }, [visible, account, defaultCurrency]);
@@ -325,13 +332,20 @@ function AccountEditor({
             maxLength={30}
           />
 
-          <Text style={styles.label}>{t('accounts.emoji')}</Text>
-          <TextInput
-            value={emoji}
-            onChangeText={setEmoji}
-            style={styles.input}
-            maxLength={2}
-          />
+          <Text style={styles.label}>{t('accounts.icon')}</Text>
+          <ScrollView style={{ maxHeight: 132 }} showsVerticalScrollIndicator={false}>
+            <View style={styles.iconGrid}>
+              {CATEGORY_ICONS.map((name) => (
+                <Pressable
+                  key={name}
+                  onPress={() => setIcon(name)}
+                  style={[styles.iconCell, name === icon && styles.iconCellActive]}
+                >
+                  <Icon name={name} size={22} color={name === icon ? colors.primaryHi : colors.textDim} />
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
 
           <Text style={styles.label}>{t('accounts.currency')}</Text>
           <View style={styles.chips}>
@@ -364,6 +378,7 @@ function AccountEditor({
               if (!name.trim()) return;
               onSave({
                 name: name.trim(),
+                icon,
                 emoji: emoji || '💳',
                 color: account?.color ?? '#4F46E5',
                 currency,
@@ -562,6 +577,18 @@ const styles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  iconCell: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCellActive: { borderColor: colors.primaryHi, backgroundColor: colors.primarySoft },
   avatarEmoji: { fontSize: 20 },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   meta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
