@@ -553,6 +553,15 @@ export const ru = {
     emptyHint: 'Добавьте Netflix, связь или другие регулярные списания — напомним и запишем платёж.',
     upcomingTitle: 'Ближайшие платежи',
   },
+  statsExtra: {
+    modeCharts: 'Графики',
+    modeCalendar: 'Календарь',
+    calendarTotal: 'Расходы за месяц',
+    calendarAvg: 'В среднем в день',
+    calendarTop: 'Самый дорогой день',
+    dayOperations: 'Операции дня',
+    dayEmpty: 'В этот день нет операций',
+  },
   categories: {
     food: 'Продукты',    cafe: 'Кафе и рестораны',
     transport: 'Транспорт',

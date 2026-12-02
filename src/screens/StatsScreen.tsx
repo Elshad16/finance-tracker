@@ -1,17 +1,27 @@
 import { themedStyles } from '../theme';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import { BarChart } from '../components/BarChart';
 import { DonutChart } from '../components/DonutChart';
 import { Icon } from '../components/Icon';
 import { MonthSwitcher } from '../components/MonthSwitcher';
-import { CategoryAvatar } from '../components/TxRow';
-import { EmptyState, SectionTitle, Segmented } from '../components/ui';
+import { CategoryAvatar, TxRow } from '../components/TxRow';
+import { Button, EmptyState, SectionTitle, Segmented } from '../components/ui';
 import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
-import { addMonthsKey, lastMonthKeys } from '../lib/date';
-import { formatMoney, formatNumber } from '../lib/money';
+import { addMonthsKey, formatDateLong, lastMonthKeys, todayISO, weekdayMinis } from '../lib/date';
+import { buildMonthGrid } from '../lib/calendarGrid';
+import { withAlpha } from '../lib/accent';
+import { formatCompact, formatMoney, formatNumber } from '../lib/money';
 import {
   baseCurrencyOf,
   byCategory,
@@ -21,7 +31,7 @@ import {
   totalsOf,
 } from '../lib/selectors';
 import { useApp } from '../store/AppContext';
-import type { TxType } from '../types';
+import type { Transaction, TxType } from '../types';
 import { colors, radius, spacing } from '../theme';
 
 export function StatsScreen({
@@ -34,6 +44,8 @@ export function StatsScreen({
   const { data } = useApp();
   const { t, p } = useT();
   const [type, setType] = useState<TxType>('expense');
+  const [mode, setMode] = useState<'charts' | 'calendar'>('charts');
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const base = baseCurrencyOf(data.settings);
   const { width } = useWindowDimensions();
   const donutSize = Math.min(Math.max(width - 140, 180), 240);
@@ -58,6 +70,23 @@ export function StatsScreen({
     [data.transactions, monthKey],
   );
 
+  const accountFilter = data.settings.accountFilter ?? 'all';
+  const calendarGrid = useMemo(
+    () => buildMonthGrid(monthKey, data.transactions, todayISO(), accountFilter),
+    [monthKey, data.transactions, accountFilter],
+  );
+
+  const dayTransactions = useMemo(() => {
+    if (!selectedDay) return [] as Transaction[];
+    return data.transactions
+      .filter(
+        (tx) =>
+          tx.date === selectedDay &&
+          (accountFilter === 'all' || (tx.accountId ?? 'main') === accountFilter),
+      )
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [selectedDay, data.transactions, accountFilter]);
+
   const totalForType = type === 'expense' ? totals.expense : totals.income;
   const hasData = totalForType > 0;
 
@@ -65,6 +94,134 @@ export function StatsScreen({
     prevTotals.expense > 0 && totals.expense > 0
       ? (totals.expense - prevTotals.expense) / prevTotals.expense
       : null;
+
+  if (mode === 'calendar') {
+    return (
+      <View style={styles.root}>
+        <View style={styles.header}>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
+            {t('nav.stats')}
+          </Text>
+          <MonthSwitcher monthKey={monthKey} onChange={onChangeMonth} />
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <Segmented
+            value={mode}
+            onChange={(key) => setMode(key as 'charts' | 'calendar')}
+            options={[
+              { key: 'charts', label: t('statsExtra.modeCharts') },
+              { key: 'calendar', label: t('statsExtra.modeCalendar') },
+            ]}
+          />
+
+          <View style={styles.calSummary}>
+            <View style={styles.calSummaryItem}>
+              <Text style={styles.calSummaryLabel}>{t('statsExtra.calendarTotal')}</Text>
+              <Text style={styles.calSummaryValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatMoney(calendarGrid.totalExpense, base)}
+              </Text>
+            </View>
+            <View style={styles.calSummaryItem}>
+              <Text style={styles.calSummaryLabel}>{t('statsExtra.calendarAvg')}</Text>
+              <Text style={styles.calSummaryValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatMoney(calendarGrid.averagePerDay, base)}
+              </Text>
+            </View>
+          </View>
+
+          {calendarGrid.topDay ? (
+            <Text style={styles.calTopLabel} numberOfLines={1}>
+              {t('statsExtra.calendarTop')}: {formatDateLong(calendarGrid.topDay.iso)} ·{' '}
+              {formatMoney(calendarGrid.topDay.expense, base)}
+            </Text>
+          ) : null}
+
+          <View style={styles.weekRow}>
+            {weekdayMinis().map((day) => (
+              <Text key={day} style={styles.weekday}>
+                {day}
+              </Text>
+            ))}
+          </View>
+
+          <View style={styles.calendar}>
+            {calendarGrid.weeks.map((week, weekIndex) => (
+              <View key={weekIndex} style={styles.week}>
+                {week.map((cell, cellIndex) => {
+                  if (!cell.iso) {
+                    return <View key={cellIndex} style={styles.dayCell} />;
+                  }
+                  const filled = cell.expense > 0;
+                  return (
+                    <Pressable
+                      key={cell.iso}
+                      onPress={() => setSelectedDay(cell.iso)}
+                      style={[
+                        styles.dayCell,
+                        {
+                          backgroundColor: filled
+                            ? withAlpha(colors.primary, 0.12 + 0.5 * cell.intensity)
+                            : colors.surfaceAlt,
+                        },
+                        cell.isToday && styles.dayCellToday,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dayNumber,
+                          cell.isToday && { color: colors.primaryHi, fontWeight: '700' },
+                        ]}
+                      >
+                        {Number(cell.iso.slice(8, 10))}
+                      </Text>
+                      {filled ? (
+                        <Text style={styles.dayAmount} numberOfLines={1} adjustsFontSizeToFit>
+                          {formatCompact(cell.expense)}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+
+        <Modal
+          visible={selectedDay !== null}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setSelectedDay(null)}
+          statusBarTranslucent
+        >
+          <Pressable style={styles.dayBackdrop} onPress={() => setSelectedDay(null)}>
+            <Pressable style={styles.daySheet} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.dayHandle} />
+              <Text style={styles.dayTitle}>
+                {selectedDay ? formatDateLong(selectedDay) : ''}
+              </Text>
+              {dayTransactions.length === 0 ? (
+                <EmptyState icon="🗓" title={t('statsExtra.dayEmpty')} />
+              ) : (
+                dayTransactions.map((tx) => (
+                  <TxRow
+                    key={tx.id}
+                    tx={tx}
+                    categories={data.categories}
+                    settings={data.settings}
+                  />
+                ))
+              )}
+            </Pressable>
+          </Pressable>
+        </Modal>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -79,6 +236,15 @@ export function StatsScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        <Segmented
+          value={mode}
+          onChange={(key) => setMode(key as 'charts' | 'calendar')}
+          options={[
+            { key: 'charts', label: t('statsExtra.modeCharts') },
+            { key: 'calendar', label: t('statsExtra.modeCalendar') },
+          ]}
+        />
+
         <Segmented
           value={type}
           onChange={(key) => setType(key as TxType)}
@@ -223,6 +389,70 @@ export function StatsScreen({
 }
 
 const styles = themedStyles((colors) => ({
+  calSummary: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  calSummaryItem: { flex: 1 },
+  calSummaryLabel: { color: colors.textMuted, fontSize: 11 },
+  calSummaryValue: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  calTopLabel: { color: colors.textDim, fontSize: 12, marginTop: spacing.sm },
+  weekRow: { flexDirection: 'row', marginTop: spacing.lg, marginBottom: spacing.xs },
+  weekday: {
+    width: `${100 / 7}%`,
+    textAlign: 'center',
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  calendar: { marginTop: spacing.xs },
+  week: { flexDirection: 'row' },
+  dayCell: {
+    width: `${100 / 7}%`,
+    height: 54,
+    borderRadius: radius.sm,
+    margin: 1,
+    padding: 4,
+    justifyContent: 'space-between',
+  },
+  dayCellToday: { borderWidth: 1.5, borderColor: colors.primary },
+  dayNumber: { color: colors.text, fontSize: 12 },
+  dayAmount: { color: colors.textDim, fontSize: 9 },
+  dayBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'flex-end',
+  },
+  daySheet: {
+    maxHeight: '75%',
+    backgroundColor: colors.bgElevated,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  dayHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: spacing.md,
+  },
+  dayTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '700',
+    marginBottom: spacing.md,
+  },
   root: { flex: 1 },
   header: {
     flexDirection: 'row',

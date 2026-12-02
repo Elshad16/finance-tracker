@@ -550,6 +550,15 @@ export const en: Dictionary = {
     emptyHint: 'Add Netflix, mobile or other recurring charges — we will remind you and record the payment.',
     upcomingTitle: 'Upcoming charges',
   },
+  statsExtra: {
+    modeCharts: 'Charts',
+    modeCalendar: 'Calendar',
+    calendarTotal: 'Monthly expenses',
+    calendarAvg: 'Average per day',
+    calendarTop: 'Most expensive day',
+    dayOperations: 'Operations of the day',
+    dayEmpty: 'No operations on this day',
+  },
   categories: {
     food: 'Groceries',
     cafe: 'Cafes & restaurants',

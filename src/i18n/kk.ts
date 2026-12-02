@@ -553,6 +553,15 @@ export const kk: Dictionary = {
     emptyHint: 'Netflix, байланыс немесе басқа тұрақты шегерімдерді қосыңыз — еске салып, төлемді жазамыз.',
     upcomingTitle: 'Жақын төлемдер',
   },
+  statsExtra: {
+    modeCharts: 'Графиктер',
+    modeCalendar: 'Күнтізбе',
+    calendarTotal: 'Айлық шығыстар',
+    calendarAvg: 'Күніне орташа',
+    calendarTop: 'Ең қымбат күн',
+    dayOperations: 'Күн операциялары',
+    dayEmpty: 'Бұл күні операция жоқ',
+  },
   categories: {
     food: 'Азық-түлік',
     cafe: 'Кафе және мейрамханалар',
