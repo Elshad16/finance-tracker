@@ -20,6 +20,7 @@ import { AddTransactionSheet } from './src/screens/AddTransactionSheet';
 import { AccountsScreen } from './src/screens/AccountsScreen';
 import { DebtsScreen } from './src/screens/DebtsScreen';
 import { SubscriptionsScreen } from './src/screens/SubscriptionsScreen';
+import { WorkScreen } from './src/screens/WorkScreen';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { BudgetsScreen } from './src/screens/BudgetsScreen';
 import { GoalsScreen } from './src/screens/GoalsScreen';
@@ -60,7 +61,7 @@ function Shell() {
     null,
   );
   const [overlay, setOverlay] = useState<
-    'categories' | 'currencies' | 'budgets' | 'goals' | 'recurring' | 'accounts' | 'debts' | 'subscriptions' | null
+    'categories' | 'currencies' | 'budgets' | 'goals' | 'recurring' | 'accounts' | 'debts' | 'subscriptions' | 'work' | null
   >(null);
 
   const [accountFilter, setAccountFilterState] = useState<string>(
@@ -190,6 +191,7 @@ function Shell() {
             onOpenGoals={() => setOverlay('goals')}
             onOpenDebts={() => setOverlay('debts')}
             onOpenSubscriptions={() => setOverlay('subscriptions')}
+            onOpenWork={() => setOverlay('work')}
             accountFilter={accountFilter}
             onChangeAccountFilter={setAccountFilter}
           />
@@ -219,6 +221,7 @@ function Shell() {
             onOpenAccounts={() => setOverlay('accounts')}
             onOpenDebts={() => setOverlay('debts')}
             onOpenSubscriptions={() => setOverlay('subscriptions')}
+            onOpenWork={() => setOverlay('work')}
           />
         ) : null}
       </View>
@@ -276,6 +279,11 @@ function Shell() {
       {overlay === 'recurring' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
           <RecurringScreen onClose={() => setOverlay(null)} />
+        </View>
+      ) : null}
+      {overlay === 'work' ? (
+        <View style={styles.overlay}>
+          <WorkScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'subscriptions' ? (

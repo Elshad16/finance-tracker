@@ -96,6 +96,7 @@ export function SettingsScreen({
   onOpenAccounts,
   onOpenDebts,
   onOpenSubscriptions,
+  onOpenWork,
 }: {
   onOpenCategories: () => void;
   onOpenCurrencies: () => void;
@@ -105,6 +106,7 @@ export function SettingsScreen({
   onOpenAccounts: () => void;
   onOpenDebts: () => void;
   onOpenSubscriptions: () => void;
+  onOpenWork: () => void;
 }) {
   const { data, updateSettings, importData, resetData } = useApp();
   const { mode, setMode, accent } = useTheme();
@@ -289,6 +291,13 @@ export function SettingsScreen({
             label={t('subscriptions.title')}
             value={`${data.subscriptions.filter((s) => s.active).length}`}
             onPress={onOpenSubscriptions}
+          />
+          <Divider />
+          <Row
+            icon="💼"
+            label={t('work.title')}
+            value={`${data.workDays.length}`}
+            onPress={onOpenWork}
           />
           <Divider />
           <Row

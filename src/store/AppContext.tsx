@@ -15,6 +15,7 @@ import { normalizeHex } from '../lib/accent';
 import {
   debtCategoryFor,
   debtTransactionType,
+  ensureDebtCategories,
   validatePayment,
 } from '../lib/debts';
 import { currentMonthKey, todayISO } from '../lib/date';
@@ -23,6 +24,7 @@ import { makeId } from '../lib/id';
 import { buildDigestText, buildNeutralDigestText } from '../lib/digest';
 import { formatMoney, roundMoney } from '../lib/money';
 import { duePayments } from '../lib/subscriptions';
+import { ensureWorkCategory } from '../lib/work';
 import {
   cancelReminders,
   scheduleDailyReminder,
@@ -92,7 +94,7 @@ interface AppContextValue {
   /** Сообщение о сбое записи (показывается плашкой и само исчезает). */
   notice: string | null;
   dismissNotice: () => void;
-  addTransaction: (input: Omit<Transaction, 'id' | 'createdAt'>) => void;
+  addTransaction: (input: Omit<Transaction, 'id' | 'createdAt'>) => string;
   updateTransaction: (id: string, patch: Partial<Omit<Transaction, 'id'>>) => void;
   deleteTransaction: (id: string) => void;
   addCategory: (input: Omit<Category, 'id'>) => void;
@@ -396,7 +398,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const base = makeInitialData();
       let txs = transactions;
-      let categories = sanitizeCategories(parseJson(catsRaw), base.categories);
+      let categories = ensureWorkCategory(
+        ensureDebtCategories(sanitizeCategories(parseJson(catsRaw), base.categories)),
+      );
       let settings = sanitizeSettings(parseJson(settingsRaw), base.settings);
       let budgets = sanitizeBudgets(parseJson(budgetsRaw));
       let recurring = sanitizeRecurring(parseJson(recurringRaw));
@@ -558,6 +562,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       repoRef.current
         ?.insert(tx)
         .catch((err) => reportError('Не удалось сохранить операцию', err));
+      return tx.id;
     },
     [reportError],
   );

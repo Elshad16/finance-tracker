@@ -1,3 +1,4 @@
+import type { Category } from '../types';
 import type { WorkDay } from '../types';
 
 export interface WorkInterval {
@@ -142,4 +143,22 @@ export function aggregateWork(
       weekdayCount[index] > 0 ? sum / weekdayCount[index] : 0,
     ),
   };
+}
+
+/** Системная категория дохода для подработки. */
+export const WORK_INCOME_CATEGORY_ID = 'inc_work';
+
+export function ensureWorkCategory(categories: Category[]): Category[] {
+  if (categories.some((c) => c.id === WORK_INCOME_CATEGORY_ID)) return categories;
+  return [
+    ...categories,
+    {
+      id: WORK_INCOME_CATEGORY_ID,
+      name: 'Подработка',
+      nameKey: 'categories.work',
+      icon: '💼',
+      color: '#0EA5E9',
+      type: 'income',
+    },
+  ];
 }

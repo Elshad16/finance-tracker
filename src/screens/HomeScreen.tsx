@@ -20,6 +20,7 @@ import { budgetProgress } from '../lib/budgets';
 import { currentMonthKey, formatDateShort, monthTitle, todayISO } from '../lib/date';
 import { debtsSummary } from '../lib/debts';
 import { subscriptionsSummary } from '../lib/subscriptions';
+import { aggregateWork } from '../lib/work';
 import { goalsSummary } from '../lib/goals';
 import { formatMoney, formatNumber } from '../lib/money';
 import {
@@ -46,6 +47,7 @@ export function HomeScreen({
   onOpenGoals,
   onOpenDebts,
   onOpenSubscriptions,
+  onOpenWork,
   accountFilter,
   onChangeAccountFilter,
 }: {
@@ -58,6 +60,7 @@ export function HomeScreen({
   onOpenGoals: () => void;
   onOpenDebts: () => void;
   onOpenSubscriptions: () => void;
+  onOpenWork: () => void;
   accountFilter: string;
   onChangeAccountFilter: (accountId: string) => void;
 }) {
@@ -98,6 +101,11 @@ export function HomeScreen({
   const goalsInfo = useMemo(
     () => goalsSummary(data.goals, rates, base.code),
     [data.goals, rates, base.code],
+  );
+
+  const workInfo = useMemo(
+    () => aggregateWork(data.workDays, `${currentMonthKey()}-01`, todayISO()),
+    [data.workDays],
   );
 
   const subscriptionsInfo = useMemo(
@@ -419,6 +427,32 @@ export function HomeScreen({
             </View>
           )}
         </Pressable>
+
+        {workInfo.days > 0 ? (
+          <>
+            <SectionTitle action={t('home.allLink')} onAction={onOpenWork}>
+              {t('work.title')}
+            </SectionTitle>
+            <Pressable
+              onPress={onOpenWork}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+            >
+              <View style={styles.subRow}>
+                <Text style={styles.subIcon}>💼</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.subName}>{t('work.totalIncome')}</Text>
+                  <Text style={styles.subMeta} numberOfLines={1}>
+                    {formatNumber(workInfo.hours, 1)} ч · {t('work.perHour')}:{' '}
+                    {formatMoney(workInfo.grossPerHour, base)}
+                  </Text>
+                </View>
+                <Text style={styles.subAmount} numberOfLines={1}>
+                  {formatMoney(workInfo.income, base)}
+                </Text>
+              </View>
+            </Pressable>
+          </>
+        ) : null}
 
         {subscriptionsInfo.upcoming.length > 0 ? (
           <>
