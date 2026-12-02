@@ -18,6 +18,7 @@ import { CurrencyPill, CurrencyPickerModal } from '../components/CurrencyPicker'
 import { CalendarModal } from '../components/CalendarModal';
 import { Keypad } from '../components/Keypad';
 import { CategoryAvatar } from '../components/TxRow';
+import { lastUsedAccountId } from '../lib/accounts';
 import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { Button, Segmented } from '../components/ui';
@@ -77,9 +78,17 @@ export function AddTransactionSheet({
       setNote('');
       const first = data.categories.find((c) => c.type === defaultType);
       setCategoryId(first?.id ?? '');
-      setAccountId(data.accounts[0]?.id ?? 'main');
+      setAccountId(lastUsedAccountId(data.transactions, data.accounts));
     }
-  }, [visible, initial, defaultType, data.settings.baseCurrency, data.categories]);
+  }, [
+    visible,
+    initial,
+    defaultType,
+    data.settings.baseCurrency,
+    data.categories,
+    data.accounts,
+    data.transactions,
+  ]);
 
   useEffect(() => {
     if (!categories.some((c) => c.id === categoryId)) {

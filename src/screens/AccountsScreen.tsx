@@ -13,21 +13,22 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '../components/Icon';
-import { Button, Divider, EmptyState } from '../components/ui';
+import { Button, Divider, EmptyState, SectionTitle } from '../components/ui';
 import { useT } from '../i18n';
 import {
   accountBalance,
   ratesFromCurrencies,
   totalBalanceInBase,
 } from '../lib/accounts';
-import { todayISO } from '../lib/date';
+import { formatDateShort, todayISO } from '../lib/date';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { useApp } from '../store/AppContext';
 import { colors, radius, spacing } from '../theme';
-import type { Account } from '../types';
+import type { Account, Transfer } from '../types';
 
 export function AccountsScreen({ onClose }: { onClose: () => void }) {
-  const { data, addAccount, updateAccount, deleteAccount, addTransfer } = useApp();
+  const { data, addAccount, updateAccount, deleteAccount, addTransfer, deleteTransfer } =
+    useApp();
   const { t } = useT();
   const insets = useSafeAreaInsets();
 
@@ -55,6 +56,65 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
   const openNew = () => {
     setEditing(null);
     setEditorOpen(true);
+  };
+
+  const sortedTransfers = useMemo(
+    () => [...data.transfers].sort((a, b) => b.createdAt - a.createdAt),
+    [data.transfers],
+  );
+
+  const askDeleteTransfer = (transfer: Transfer) => {
+    Alert.alert(t('accounts.transferDeleteTitle'), t('accounts.transferDeleteText'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => deleteTransfer(transfer.id),
+      },
+    ]);
+  };
+
+  const askDeleteAccount = (account: Account) => {
+    const fallback = data.accounts.find((a) => a.id !== account.id);
+    const hasData =
+      data.transactions.some((tx) => (tx.accountId ?? 'main') === account.id) ||
+      data.transfers.some(
+        (tr) => tr.fromAccountId === account.id || tr.toAccountId === account.id,
+      );
+
+    if (!hasData || !fallback) {
+      Alert.alert(t('accounts.deleteTitle'), t('accounts.deleteText'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            if (fallback) deleteAccount(account.id, fallback.id);
+            setEditorOpen(false);
+          },
+        },
+      ]);
+      return;
+    }
+
+    Alert.alert(t('accounts.deleteTitle'), t('accounts.deletePrompt'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('accounts.archive'),
+        onPress: () => {
+          updateAccount(account.id, { archived: true });
+          setEditorOpen(false);
+        },
+      },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => {
+          deleteAccount(account.id, fallback.id);
+          setEditorOpen(false);
+        },
+      },
+    ]);
   };
 
   return (
@@ -135,6 +195,40 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
             );
           })
         )}
+
+        {sortedTransfers.length > 0 ? (
+          <>
+            <SectionTitle>{t('accounts.transfers')}</SectionTitle>
+            {sortedTransfers.map((transfer) => {
+              const from = data.accounts.find((a) => a.id === transfer.fromAccountId);
+              const to = data.accounts.find((a) => a.id === transfer.toAccountId);
+              const fromCurrency = data.settings.currencies.find(
+                (c) => c.code === from?.currency,
+              );
+              return (
+                <Pressable
+                  key={transfer.id}
+                  onLongPress={() => askDeleteTransfer(transfer)}
+                  style={({ pressed }) => [styles.row, pressed && { opacity: 0.75 }]}
+                >
+                  <View style={[styles.avatar, { backgroundColor: colors.surfaceAlt }]}>
+                    <Text style={styles.avatarEmoji}>🔁</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {from?.emoji ?? ''} {from?.name ?? '—'} → {to?.emoji ?? ''}{' '}
+                      {to?.name ?? '—'}
+                    </Text>
+                    <Text style={styles.meta}>{formatDateShort(transfer.date)}</Text>
+                  </View>
+                  <Text style={styles.balance} numberOfLines={1} adjustsFontSizeToFit>
+                    {formatMoney(transfer.amountFrom, fromCurrency)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </>
+        ) : null}
       </ScrollView>
 
       <AccountEditor
@@ -156,28 +250,7 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
               }
             : undefined
         }
-        onDelete={
-          editing
-            ? () => {
-                const fallback = data.accounts.find((a) => a.id !== editing.id);
-                if (!fallback) {
-                  Alert.alert(t('accounts.deleteTitle'), t('accounts.deleteText'));
-                  return;
-                }
-                Alert.alert(t('accounts.deleteTitle'), t('accounts.deleteText'), [
-                  { text: t('common.cancel'), style: 'cancel' },
-                  {
-                    text: t('common.delete'),
-                    style: 'destructive',
-                    onPress: () => {
-                      deleteAccount(editing.id, fallback.id);
-                      setEditorOpen(false);
-                    },
-                  },
-                ]);
-              }
-            : undefined
-        }
+        onDelete={editing ? () => askDeleteAccount(editing) : undefined}
       />
 
       <TransferModal

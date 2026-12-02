@@ -351,6 +351,12 @@ export const ru = {
     deleteText: 'Операции будут перенесены на другой счёт.',
     archived: 'в архиве',
     empty: 'Пока нет счетов',
+    allAccounts: 'Все счета',
+    transfers: 'Переводы',
+    transferDeleteTitle: 'Удалить перевод?',
+    transferDeleteText: 'Балансы счетов изменятся обратно.',
+    deletePrompt:
+      'Счёт используется: его можно архивировать или удалить, перенеся операции на другой счёт.',
   },
 
   goals: {

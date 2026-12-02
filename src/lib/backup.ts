@@ -19,7 +19,7 @@ export async function exportBackup(data: AppData): Promise<void> {
     .replace(/[:T]/g, '-');
   const payload: BackupFile = {
     app: 'finance-tracker',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     data,
   };

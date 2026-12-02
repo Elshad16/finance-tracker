@@ -51,6 +51,8 @@ import { categoryName } from '../src/i18n/labels';
 import type { Account, Category, CurrencyDef, Goal, RecurringRule, Transaction, Transfer } from '../src/types';
 import {
   accountBalance,
+  filterByAccount,
+  lastUsedAccountId,
   ratesFromCurrencies,
   totalBalanceInBase,
 } from '../src/lib/accounts';
@@ -594,6 +596,20 @@ describe('счета и переводы', () => {
 
   it('архивный счёт не входит в общий баланс', () => {
     expect(totalBalanceInBase([{ ...main, archived: true }], [], [], rates)).toBe(0);
+  });
+
+  it('счёт по умолчанию — последний использованный', () => {
+    expect(lastUsedAccountId(txs, [main, usd])).toBe('usd');
+    expect(lastUsedAccountId([], [main, usd])).toBe('main');
+    expect(lastUsedAccountId([txs[0]], [main, usd])).toBe('main');
+  });
+
+  it('фильтр по счёту', () => {
+    expect(filterByAccount(txs, 'all')).toHaveLength(txs.length);
+    const onlyMain = filterByAccount(txs, 'main');
+    expect(onlyMain.length).toBeGreaterThan(0);
+    expect(onlyMain.every((tx) => (tx.accountId ?? 'main') === 'main')).toBe(true);
+    expect(filterByAccount(txs, 'missing')).toHaveLength(0);
   });
 });
 

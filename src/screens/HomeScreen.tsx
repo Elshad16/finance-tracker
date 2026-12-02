@@ -8,8 +8,14 @@ import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
-import { EmptyState, SectionTitle } from '../components/ui';
-import { ratesFromCurrencies } from '../lib/accounts';
+import { EmptyState, Chip, SectionTitle } from '../components/ui';
+import {
+  accountBalance,
+  convertCurrency,
+  filterByAccount,
+  ratesFromCurrencies,
+  totalBalanceInBase,
+} from '../lib/accounts';
 import { budgetProgress } from '../lib/budgets';
 import { currentMonthKey, monthTitle, todayISO } from '../lib/date';
 import { goalsSummary } from '../lib/goals';
@@ -36,6 +42,8 @@ export function HomeScreen({
   onOpenAll,
   onOpenBudgets,
   onOpenGoals,
+  accountFilter,
+  onChangeAccountFilter,
 }: {
   monthKey: string;
   onChangeMonth: (key: string) => void;
@@ -44,6 +52,8 @@ export function HomeScreen({
   onOpenAll: () => void;
   onOpenBudgets: () => void;
   onOpenGoals: () => void;
+  accountFilter: string;
+  onChangeAccountFilter: (accountId: string) => void;
 }) {
   const { data, updateSettings } = useApp();
   const { t } = useT();
@@ -59,16 +69,16 @@ export function HomeScreen({
     display.code === base.code ? value : value / displayRate;
   const inDisplay = (value: number) => formatMoney(toDisplay(value), display);
 
+  const accountTxs = useMemo(
+    () => filterByAccount(data.transactions, accountFilter),
+    [data.transactions, accountFilter],
+  );
   const monthTxs = useMemo(
-    () => filterByMonth(data.transactions, monthKey),
-    [data.transactions, monthKey],
+    () => filterByMonth(accountTxs, monthKey),
+    [accountTxs, monthKey],
   );
   const monthTotals = useMemo(() => totalsOf(monthTxs), [monthTxs]);
-  const allTotals = useMemo(() => totalsOf(data.transactions), [data.transactions]);
-  const recent = useMemo(
-    () => sortByDateDesc(data.transactions).slice(0, 6),
-    [data.transactions],
-  );
+  const recent = useMemo(() => sortByDateDesc(accountTxs).slice(0, 6), [accountTxs]);
 
   const budgets = useMemo(
     () =>
@@ -83,6 +93,34 @@ export function HomeScreen({
     () => goalsSummary(data.goals, rates, base.code),
     [data.goals, rates, base.code],
   );
+
+  const balanceInBase = useMemo(() => {
+    if (accountFilter === 'all') {
+      return totalBalanceInBase(
+        data.accounts,
+        data.transactions,
+        data.transfers,
+        rates,
+        data.goals,
+      );
+    }
+    const account = data.accounts.find((a) => a.id === accountFilter);
+    if (!account) return 0;
+    return convertCurrency(
+      accountBalance(account, data.transactions, data.transfers, rates, data.goals),
+      account.currency,
+      base.code,
+      rates,
+    );
+  }, [
+    accountFilter,
+    data.accounts,
+    data.transactions,
+    data.transfers,
+    data.goals,
+    rates,
+    base.code,
+  ]);
 
   const todayExpenses = useMemo(
     () => data.transactions.filter((t) => t.type === 'expense' && t.date === todayISO()),
@@ -126,6 +164,29 @@ export function HomeScreen({
           <MonthSwitcher monthKey={monthKey} onChange={onChangeMonth} />
         </View>
 
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.accountScroll}
+          contentContainerStyle={styles.accountChips}
+        >
+          <Chip
+            label={t('accounts.allAccounts')}
+            active={accountFilter === 'all'}
+            onPress={() => onChangeAccountFilter('all')}
+          />
+          {data.accounts
+            .filter((account) => !account.archived)
+            .map((account) => (
+              <Chip
+                key={account.id}
+                label={`${account.emoji} ${account.name}`}
+                active={accountFilter === account.id}
+                onPress={() => onChangeAccountFilter(account.id)}
+              />
+            ))}
+        </ScrollView>
+
         <View style={styles.wallet}>
           <View style={styles.walletTop}>
             <Text style={styles.walletLabel}>{t('home.totalBalance')}</Text>
@@ -139,11 +200,11 @@ export function HomeScreen({
           </View>
 
           <Text
-            style={[styles.walletValue, allTotals.balance < 0 && styles.walletValueNegative]}
+            style={[styles.walletValue, balanceInBase < 0 && styles.walletValueNegative]}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
-            {inDisplay(allTotals.balance)}
+            {inDisplay(balanceInBase)}
           </Text>
 
           <View style={styles.walletStats}>
@@ -434,6 +495,8 @@ const styles = themedStyles((colors) => ({
     borderColor: colors.borderSoft,
   },
   monthRow: { marginBottom: spacing.lg },
+  accountScroll: { flexGrow: 0, marginTop: -spacing.sm, marginBottom: spacing.md },
+  accountChips: { alignItems: 'center', gap: spacing.sm },
   wallet: {
     backgroundColor: colors.card,
     borderRadius: radius.xl,

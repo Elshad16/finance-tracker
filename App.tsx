@@ -43,7 +43,7 @@ const TABS: Array<{ key: TabKey; icon: IconName }> = [
 ];
 
 function Shell() {
-  const { ready, notice, dismissNotice } = useApp();
+  const { ready, notice, dismissNotice, data } = useApp();
   const { palette } = useTheme();
   const { t } = useT();
   const insets = useSafeAreaInsets();
@@ -55,6 +55,17 @@ function Shell() {
   const [overlay, setOverlay] = useState<
     'categories' | 'currencies' | 'budgets' | 'goals' | 'recurring' | 'accounts' | null
   >(null);
+
+  const [accountFilter, setAccountFilter] = useState<string>('all');
+
+  useEffect(() => {
+    if (
+      accountFilter !== 'all' &&
+      !data.accounts.some((account) => account.id === accountFilter)
+    ) {
+      setAccountFilter('all');
+    }
+  }, [accountFilter, data.accounts]);
 
   if (!ready) {
     return (
@@ -88,6 +99,8 @@ function Shell() {
             onOpenAll={() => setTab('transactions')}
             onOpenBudgets={() => setOverlay('budgets')}
             onOpenGoals={() => setOverlay('goals')}
+            accountFilter={accountFilter}
+            onChangeAccountFilter={setAccountFilter}
           />
         ) : null}
         {tab === 'transactions' ? (
@@ -95,6 +108,8 @@ function Shell() {
             monthKey={monthKey}
             onChangeMonth={setMonthKey}
             onOpenTx={openTx}
+            accountFilter={accountFilter}
+            onChangeAccountFilter={setAccountFilter}
           />
         ) : null}
         {tab === 'stats' ? (

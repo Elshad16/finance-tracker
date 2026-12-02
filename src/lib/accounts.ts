@@ -93,3 +93,40 @@ export function accountById(accounts: Account[], id: string | undefined): Accoun
   if (!id) return accounts[0];
   return accounts.find((account) => account.id === id) ?? accounts[0];
 }
+
+/**
+ * Счёт по умолчанию для новой операции — тот, что использовался последним.
+ * Если операций ещё нет, берём первый счёт.
+ */
+export function lastUsedAccountId(
+  transactions: Transaction[],
+  accounts: Account[],
+): string {
+  let latest: Transaction | null = null;
+  for (const tx of transactions) {
+    if (!tx.accountId) continue;
+    if (!latest) {
+      latest = tx;
+      continue;
+    }
+    if (
+      tx.createdAt > latest.createdAt ||
+      (tx.createdAt === latest.createdAt && tx.date > latest.date)
+    ) {
+      latest = tx;
+    }
+  }
+  if (latest?.accountId && accounts.some((a) => a.id === latest!.accountId)) {
+    return latest.accountId;
+  }
+  return accounts[0]?.id ?? 'main';
+}
+
+/** Фильтр по счёту: 'all' — все счета, иначе конкретный accountId. */
+export function filterByAccount<T extends { accountId?: string }>(
+  items: T[],
+  accountId: string,
+): T[] {
+  if (accountId === 'all') return items;
+  return items.filter((item) => (item.accountId ?? 'main') === accountId);
+}

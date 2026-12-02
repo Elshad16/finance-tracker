@@ -350,6 +350,12 @@ export const kk: Dictionary = {
     deleteText: 'Операциялар басқа шотқа көшіріледі.',
     archived: 'мұрағатта',
     empty: 'Әзірге шот жоқ',
+    allAccounts: 'Барлық шоттар',
+    transfers: 'Аударымдар',
+    transferDeleteTitle: 'Аударымды жою керек пе?',
+    transferDeleteText: 'Шоттардың балансы кері өзгереді.',
+    deletePrompt:
+      'Шот қолданыста: оны мұрағаттауға немесе операцияларды басқа шотқа көшіріп жоюға болады.',
   },
 
   goals: {

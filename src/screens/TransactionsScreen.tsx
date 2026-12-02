@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon';
 import { useT } from '../i18n';
 import { TxRow } from '../components/TxRow';
 import { Chip, EmptyState } from '../components/ui';
+import { filterByAccount } from '../lib/accounts';
 import { formatDayHeader } from '../lib/date';
 import { formatMoney, amountMatcher } from '../lib/money';
 import {
@@ -34,10 +35,14 @@ export function TransactionsScreen({
   monthKey,
   onChangeMonth,
   onOpenTx,
+  accountFilter,
+  onChangeAccountFilter,
 }: {
   monthKey: string;
   onChangeMonth: (key: string) => void;
   onOpenTx: (tx: Transaction) => void;
+  accountFilter: string;
+  onChangeAccountFilter: (accountId: string) => void;
 }) {
   const { data } = useApp();
   const { t } = useT();
@@ -52,7 +57,10 @@ export function TransactionsScreen({
     [data.transactions, monthKey],
   );
 
-  const baseList = allTime ? data.transactions : monthTxs;
+  const baseList = useMemo(
+    () => filterByAccount(allTime ? data.transactions : monthTxs, accountFilter),
+    [allTime, data.transactions, monthTxs, accountFilter],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -150,6 +158,29 @@ export function TransactionsScreen({
         </ScrollView>
         <Text style={styles.count}>{filtered.length}</Text>
       </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.catScrollWrap}
+        contentContainerStyle={styles.catScroll}
+      >
+        <Chip
+          label={t('accounts.allAccounts')}
+          active={accountFilter === 'all'}
+          onPress={() => onChangeAccountFilter('all')}
+        />
+        {data.accounts
+          .filter((account) => !account.archived)
+          .map((account) => (
+            <Chip
+              key={account.id}
+              label={`${account.emoji} ${account.name}`}
+              active={accountFilter === account.id}
+              onPress={() => onChangeAccountFilter(account.id)}
+            />
+          ))}
+      </ScrollView>
 
       {availableCategories.length > 0 ? (
         <ScrollView

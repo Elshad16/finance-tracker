@@ -348,6 +348,12 @@ export const en: Dictionary = {
     deleteText: 'Transactions will be moved to another account.',
     archived: 'archived',
     empty: 'No accounts yet',
+    allAccounts: 'All accounts',
+    transfers: 'Transfers',
+    transferDeleteTitle: 'Delete transfer?',
+    transferDeleteText: 'Account balances will change back.',
+    deletePrompt:
+      'This account is in use: archive it or delete it and move transactions to another account.',
   },
 
   goals: {
