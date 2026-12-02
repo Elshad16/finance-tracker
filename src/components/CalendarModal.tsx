@@ -1,6 +1,7 @@
 import { themedStyles } from '../theme';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   daysInMonth,
@@ -37,35 +38,50 @@ export function CalendarModal({
   /** true — разрешить выбор будущих дат (например, для дедлайна цели). */
   allowFuture?: boolean;
 }) {
-  const [cursor, setCursor] = useState(() => value.slice(0, 7));
+  const insets = useSafeAreaInsets();
   const today = todayISO();
+  const initial = value || today;
+
+  const [cursor, setCursor] = useState(() => initial.slice(0, 7));
+  const [pending, setPending] = useState(initial);
 
   React.useEffect(() => {
-    if (visible && value) {
-      setCursor(value.slice(0, 7));
-    }
+    if (!visible) return;
+    const next = value || todayISO();
+    setCursor(next.slice(0, 7));
+    setPending(next);
   }, [visible, value]);
 
   const offset = firstWeekdayOffset(cursor);
   const total = daysInMonth(cursor);
-  const cells: Array<string | null> = [
-    ...Array.from({ length: offset }, () => null),
-    ...Array.from({ length: total }, (_, i) => {
-      const day = String(i + 1).padStart(2, '0');
-      return `${cursor}-${day}`;
-    }),
-  ];
-  while (cells.length % 7 !== 0) cells.push(null);
+  const cells = useMemo(() => {
+    const result: Array<string | null> = [
+      ...Array.from({ length: offset }, () => null),
+      ...Array.from({ length: total }, (_, i) => {
+        const day = String(i + 1).padStart(2, '0');
+        return `${cursor}-${day}`;
+      }),
+    ];
+    while (result.length % 7 !== 0) result.push(null);
+    return result;
+  }, [cursor, offset, total]);
 
-  const select = (iso: string) => {
+  const pick = (iso: string) => {
     if (!allowFuture && iso > today) return;
-    onSelect(iso);
+    setPending(iso);
+  };
+
+  const confirm = () => {
+    onSelect(pending);
     onClose();
   };
 
   const content = (
     <Pressable style={styles.backdrop} onPress={onClose}>
-      <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+      <Pressable
+        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+        onPress={(e) => e.stopPropagation()}
+      >
         <View style={styles.header}>
           <Pressable
             onPress={() => setCursor(monthKeyAdd(cursor, -1))}
@@ -95,39 +111,50 @@ export function CalendarModal({
         <View style={styles.grid}>
           {cells.map((iso, i) => {
             if (!iso) return <View key={`e${i}`} style={styles.cell} />;
-            const selected = iso === value;
+            const selected = iso === pending;
             const isToday = iso === today;
             const disabled = !allowFuture && iso > today;
             return (
               <Pressable
                 key={iso}
-                onPress={() => select(iso)}
+                onPress={() => pick(iso)}
                 disabled={disabled}
-                style={[
-                  styles.cell,
-                  selected && styles.cellSelected,
-                  isToday && !selected && styles.cellToday,
-                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected, disabled }}
+                style={styles.cell}
               >
-                <Text
+                <View
                   style={[
-                    styles.cellText,
-                    selected && { color: colors.onPrimary, fontWeight: '700' },
-                    isToday && !selected && { color: colors.primaryHi },
-                    disabled && { color: colors.textMuted, opacity: 0.35 },
+                    styles.cellInner,
+                    selected && styles.cellSelected,
+                    isToday && !selected && styles.cellToday,
                   ]}
                 >
-                  {parseISODate(iso).getDate()}
-                </Text>
+                  <Text
+                    style={[
+                      styles.cellText,
+                      selected && { color: colors.onPrimary, fontWeight: '700' },
+                      isToday && !selected && { color: colors.primaryHi, fontWeight: '700' },
+                      disabled && { color: colors.textMuted, opacity: 0.35 },
+                    ]}
+                  >
+                    {parseISODate(iso).getDate()}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.selectedLabel}>{formatDateLong(value)}</Text>
-          <Pressable onPress={() => select(today)} style={styles.todayBtn}>
-            <Text style={styles.todayText}>{t('dialogs.today')}</Text>
+          <Pressable onPress={onClose} style={styles.cancelBtn} hitSlop={6}>
+            <Text style={styles.cancelText}>{t('common.cancel')}</Text>
+          </Pressable>
+          <Text style={styles.selectedLabel} numberOfLines={1}>
+            {formatDateLong(pending)}
+          </Text>
+          <Pressable onPress={confirm} style={styles.doneBtn} hitSlop={6}>
+            <Text style={styles.doneText}>{t('dialogs.done')}</Text>
           </Pressable>
         </View>
       </Pressable>
@@ -157,7 +184,7 @@ const styles = themedStyles((colors) => ({
     flex: 1,
     backgroundColor: colors.overlay,
     justifyContent: 'center',
-    padding: spacing.xl,
+    padding: spacing.lg,
   },
   inlineOverlay: {
     position: 'absolute',
@@ -174,6 +201,7 @@ const styles = themedStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
+    paddingBottom: spacing.lg,
   },
   header: {
     flexDirection: 'row',
@@ -182,8 +210,8 @@ const styles = themedStyles((colors) => ({
     marginBottom: spacing.md,
   },
   navBtn: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,
@@ -193,7 +221,7 @@ const styles = themedStyles((colors) => ({
   title: { color: colors.text, fontSize: 16, fontWeight: '700' },
   weekRow: { flexDirection: 'row', marginBottom: spacing.xs },
   weekday: {
-    flex: 1,
+    width: `${100 / 7}%`,
     textAlign: 'center',
     color: colors.textMuted,
     fontSize: 11,
@@ -202,10 +230,16 @@ const styles = themedStyles((colors) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: {
     width: `${100 / 7}%`,
-    aspectRatio: 1,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  cellInner: {
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cellSelected: { backgroundColor: colors.primary },
   cellToday: { borderWidth: 1, borderColor: colors.primary },
@@ -214,17 +248,28 @@ const styles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
     marginTop: spacing.md,
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  selectedLabel: { color: colors.textDim, fontSize: 13 },
-  todayBtn: {
+  cancelBtn: {
+    height: 44,
     paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  todayText: { color: colors.primaryHi, fontSize: 13, fontWeight: '600' },
+  cancelText: { color: colors.textDim, fontSize: 15, fontWeight: '600' },
+  selectedLabel: { color: colors.textDim, fontSize: 13, flex: 1, textAlign: 'center' },
+  doneBtn: {
+    height: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doneText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
 }));

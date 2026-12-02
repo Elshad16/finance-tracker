@@ -5,7 +5,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Switch,
   Text,
   TextInput,
@@ -17,7 +16,14 @@ import { CalendarModal } from '../components/CalendarModal';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { useT } from '../i18n';
 import { ratesFromCurrencies } from '../lib/accounts';
-import { debtIsOverdue, debtRemaining, debtsSummary, openDebts } from '../lib/debts';
+import {
+  debtIsOverdue,
+  debtPaidAmount,
+  debtRemaining,
+  debtsSummary,
+  openDebts,
+  validatePayment,
+} from '../lib/debts';
 import { formatDateShort, todayISO } from '../lib/date';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { cancelDebtReminder, scheduleDebtReminder } from '../lib/notifications';
@@ -45,13 +51,14 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Debt | null>(null);
   const [paymentFor, setPaymentFor] = useState<Debt | null>(null);
+  const [historyOpen, setHistoryOpen] = useState<string | null>(null);
 
   const list = useMemo(() => openDebts(data.debts, direction), [data.debts, direction]);
   const total = direction === 'owedToMe' ? summary.owedToMeBase : summary.iOweBase;
-  const baseCurrency = data.settings.currencies.find((c) => c.code === base);
 
   const currencyOf = (code: string) =>
-    data.settings.currencies.find((c) => c.code === code);
+    data.settings.currencies.find((c) => c.code === code) ?? { code, symbol: code };
+  const baseCurrency = currencyOf(base);
 
   const openNew = () => {
     setEditing(null);
@@ -95,9 +102,7 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
     } else {
       id = addDebt(
         payload,
-        reflectAccountId
-          ? { reflectAccountId, reflectDate: todayISO() }
-          : undefined,
+        reflectAccountId ? { reflectAccountId, reflectDate: todayISO() } : undefined,
       );
     }
 
@@ -130,7 +135,10 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + spacing.xxl },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <Segmented
@@ -147,10 +155,7 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
             {direction === 'owedToMe' ? t('debts.owedToMe') : t('debts.iOwe')}
           </Text>
           <Text
-            style={[
-              styles.totalValue,
-              direction === 'iOwe' && { color: colors.expense },
-            ]}
+            style={[styles.totalValue, direction === 'iOwe' && { color: colors.expense }]}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
@@ -169,7 +174,10 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
         ) : (
           list.map((debt) => {
             const remaining = debtRemaining(debt);
+            const paid = debtPaidAmount(debt);
             const overdue = debtIsOverdue(debt);
+            const ratio = debt.amount > 0 ? Math.min(Math.max(paid / debt.amount, 0), 1) : 0;
+            const expanded = historyOpen === debt.id;
             return (
               <Pressable
                 key={debt.id}
@@ -178,7 +186,7 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
                   setEditorOpen(true);
                 }}
                 onLongPress={() => askDeleteDebt(debt)}
-                style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
+                style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
               >
                 <View style={styles.cardTop}>
                   <View
@@ -201,9 +209,7 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
                       {debt.person}
                     </Text>
                     <Text style={styles.meta}>
-                      {debt.dueDate
-                        ? formatDateShort(debt.dueDate)
-                        : t('debts.noDueDate')}
+                      {debt.dueDate ? formatDateShort(debt.dueDate) : t('debts.noDueDate')}
                       {overdue ? ` · ${t('debts.overdue')}` : ''}
                     </Text>
                   </View>
@@ -216,22 +222,85 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
                       {formatMoney(remaining, currencyOf(debt.currency))}
                     </Text>
                     <Text style={styles.original} numberOfLines={1}>
-                      {t('debts.of')} {formatMoney(debt.amount, currencyOf(debt.currency))}
+                      {t('debts.remaining')}
                     </Text>
                   </View>
+                </View>
+
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryItem} numberOfLines={1}>
+                    {t('debts.amount')}: {formatMoney(debt.amount, currencyOf(debt.currency))}
+                  </Text>
+                  <Text style={styles.summaryItem} numberOfLines={1}>
+                    {t('debts.returned')}: {formatMoney(paid, currencyOf(debt.currency))}
+                  </Text>
+                </View>
+
+                <View style={styles.track}>
+                  <View
+                    style={[
+                      styles.trackFill,
+                      {
+                        width: `${Math.max(ratio * 100, paid > 0 ? 2 : 0)}%`,
+                        backgroundColor:
+                          ratio >= 1 ? colors.income : colors.primary,
+                      },
+                    ]}
+                  />
                 </View>
 
                 <View style={styles.cardActions}>
                   <Pressable
                     onPress={() => setPaymentFor(debt)}
-                    style={({ pressed }) => [
-                      styles.payButton,
-                      pressed && { opacity: 0.7 },
-                    ]}
+                    style={({ pressed }) => [styles.payButton, pressed && { opacity: 0.7 }]}
                   >
                     <Text style={styles.payButtonText}>{t('debts.addPayment')}</Text>
                   </Pressable>
+                  {debt.payments.length > 0 ? (
+                    <Pressable
+                      onPress={() => setHistoryOpen(expanded ? null : debt.id)}
+                      style={({ pressed }) => [
+                        styles.historyButton,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Text style={styles.historyButtonText}>
+                        {t('debts.payments')} · {debt.payments.length}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
+
+                {expanded ? (
+                  <View style={styles.historyList}>
+                    <Text style={styles.historyTitle}>{t('debts.historyTitle')}</Text>
+                    {[...debt.payments]
+                      .sort((a, b) => (a.date < b.date ? 1 : -1))
+                      .map((payment) => (
+                        <Pressable
+                          key={payment.id}
+                          onLongPress={() => askDeletePayment(debt, payment.id)}
+                          onPress={() => askDeletePayment(debt, payment.id)}
+                          style={({ pressed }) => [
+                            styles.paymentRow,
+                            pressed && { opacity: 0.7 },
+                          ]}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.paymentAmount}>
+                              {formatMoney(payment.amount, currencyOf(debt.currency))}
+                            </Text>
+                            <Text style={styles.paymentMeta} numberOfLines={1}>
+                              {formatDateShort(payment.date)}
+                              {payment.note ? ` · ${payment.note}` : ''}
+                              {payment.accountId ? ' · 💳' : ''}
+                            </Text>
+                          </View>
+                          <Text style={styles.paymentDelete}>{t('common.delete')}</Text>
+                        </Pressable>
+                      ))}
+                  </View>
+                ) : null}
               </Pressable>
             );
           })
@@ -247,9 +316,6 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
         onClose={() => setEditorOpen(false)}
         onSave={saveDebt}
         onDelete={editing ? () => askDeleteDebt(editing) : undefined}
-        onDeletePayment={
-          editing ? (paymentId) => askDeletePayment(editing, paymentId) : undefined
-        }
       />
 
       <PaymentModal
@@ -260,7 +326,11 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
         onClose={() => setPaymentFor(null)}
         onSave={(input) => {
           if (!paymentFor) return;
-          addDebtPayment(paymentFor.id, input);
+          const saved = addDebtPayment(paymentFor.id, input);
+          if (!saved) {
+            Alert.alert(t('debts.paymentTitle'), t('debts.paymentExceeds'));
+            return;
+          }
           setPaymentFor(null);
         }}
       />
@@ -277,7 +347,6 @@ function DebtEditor({
   onClose,
   onSave,
   onDelete,
-  onDeletePayment,
 }: {
   visible: boolean;
   debt: Debt | null;
@@ -291,9 +360,9 @@ function DebtEditor({
     remind: boolean,
   ) => void;
   onDelete?: () => void;
-  onDeletePayment?: (paymentId: string) => void;
 }) {
   const { t } = useT();
+  const insets = useSafeAreaInsets();
   const [direction, setDirection] = useState<DebtDirection>('owedToMe');
   const [person, setPerson] = useState('');
   const [amount, setAmount] = useState('');
@@ -319,13 +388,9 @@ function DebtEditor({
     setCalendarOpen(false);
   }, [visible, debt, baseCurrency, accounts]);
 
-  const activeCurrencies = currencies.filter((c) => c.code === currency);
-  const currencyDef = activeCurrencies[0] ?? {
-    code: currency,
-    symbol: currency,
-  };
   const parsedAmount = parseAmountInput(amount);
   const canSave = person.trim().length > 0 && parsedAmount > 0;
+  const activeCurrencies = accounts.filter((a) => !a.archived);
 
   return (
     <Modal
@@ -342,134 +407,118 @@ function DebtEditor({
             {debt ? t('debts.editTitle') : t('debts.newTitle')}
           </Text>
 
-          <Segmented
-            value={direction}
-            options={[
-              { key: 'owedToMe', label: t('debts.owedToMe'), color: colors.income },
-              { key: 'iOwe', label: t('debts.iOwe'), color: colors.expense },
-            ]}
-            onChange={(key) => setDirection(key as DebtDirection)}
-          />
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={styles.sheetContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <Segmented
+              value={direction}
+              options={[
+                { key: 'owedToMe', label: t('debts.owedToMe'), color: colors.income },
+                { key: 'iOwe', label: t('debts.iOwe'), color: colors.expense },
+              ]}
+              onChange={(key) => setDirection(key as DebtDirection)}
+            />
 
-          <Text style={styles.label}>{t('debts.person')}</Text>
-          <TextInput
-            value={person}
-            onChangeText={setPerson}
-            placeholder={t('debts.personPlaceholder')}
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-            maxLength={60}
-          />
+            <Text style={styles.label}>{t('debts.person')}</Text>
+            <TextInput
+              value={person}
+              onChangeText={setPerson}
+              placeholder={t('debts.personPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+              maxLength={60}
+            />
 
-          <Text style={styles.label}>{t('debts.amount')}, {currencyDef.code}</Text>
-          <TextInput
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-          />
-
-          <View style={styles.chips}>
-            {currencies.map((c) => (
-              <Pressable
-                key={c.code}
-                onPress={() => setCurrency(c.code)}
-                style={[styles.chip, c.code === currency && styles.chipActive]}
-              >
-                <Text
-                  style={[styles.chipText, c.code === currency && styles.chipTextActive]}
-                >
-                  {c.code}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={styles.label}>{t('debts.dueDate')}</Text>
-          <Pressable onPress={() => setCalendarOpen((v) => !v)} style={styles.dateButton}>
-            <Text style={styles.dateText}>
-              {dueDate ? formatDateShort(dueDate) : t('debts.noDueDate')}
+            <Text style={styles.label}>
+              {t('debts.amount')}, {currency}
             </Text>
-            {dueDate ? (
-              <Pressable
-                onPress={() => {
-                  setDueDate('');
-                  setRemind(false);
-                }}
-                hitSlop={8}
-              >
-                <Text style={styles.clearDate}>×</Text>
-              </Pressable>
-            ) : null}
-          </Pressable>
+            <TextInput
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
 
-          {calendarOpen ? (
-            <View style={{ marginTop: spacing.sm }}>
-              <CalendarModal
-                inline
-                visible
-                value={dueDate || todayISO()}
-                allowFuture
-                onClose={() => setCalendarOpen(false)}
-                onSelect={(iso) => {
-                  setDueDate(iso);
-                  setCalendarOpen(false);
-                }}
-              />
+            <View style={styles.chips}>
+              {currencies.map((c) => (
+                <Pressable
+                  key={c.code}
+                  onPress={() => setCurrency(c.code)}
+                  style={[styles.chip, c.code === currency && styles.chipActive]}
+                >
+                  <Text
+                    style={[styles.chipText, c.code === currency && styles.chipTextActive]}
+                  >
+                    {c.code}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-          ) : null}
 
-          {dueDate ? (
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>{t('debts.remind')}</Text>
-              <Switch
-                value={remind}
-                onValueChange={setRemind}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor={colors.bgElevated}
-              />
-            </View>
-          ) : null}
-
-          <Text style={styles.label}>{t('debts.note')}</Text>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder={t('debts.notePlaceholder')}
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-          />
-
-          {debt ? (
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>
-                {t('debts.payments')}: {debt.payments.length}
+            <Text style={styles.label}>{t('debts.dueDate')}</Text>
+            <Pressable onPress={() => setCalendarOpen(true)} style={styles.dateButton}>
+              <Text style={styles.dateText}>
+                {dueDate ? formatDateShort(dueDate) : t('debts.noDueDate')}
               </Text>
-            </View>
-          ) : (
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.switchLabel}>{t('debts.reflect')}</Text>
-                <Text style={styles.switchHint}>{t('debts.reflectHint')}</Text>
-              </View>
-              <Switch
-                value={reflect}
-                onValueChange={setReflect}
-                trackColor={{ false: colors.border, true: colors.primary }}
-                thumbColor={colors.bgElevated}
-              />
-            </View>
-          )}
+              {dueDate ? (
+                <Pressable
+                  onPress={() => {
+                    setDueDate('');
+                    setRemind(false);
+                  }}
+                  hitSlop={8}
+                >
+                  <Text style={styles.clearDate}>×</Text>
+                </Pressable>
+              ) : null}
+            </Pressable>
 
-          {!debt && reflect ? (
-            <>
-              <Text style={styles.label}>{t('debts.account')}</Text>
-              <View style={styles.chips}>
-                {accounts
-                  .filter((a) => !a.archived)
-                  .map((a) => (
+            {dueDate ? (
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>{t('debts.remind')}</Text>
+                <Switch
+                  value={remind}
+                  onValueChange={setRemind}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                  thumbColor={colors.bgElevated}
+                />
+              </View>
+            ) : null}
+
+            <Text style={styles.label}>{t('debts.note')}</Text>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              placeholder={t('debts.notePlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+
+            {!debt ? (
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>{t('debts.reflect')}</Text>
+                  <Text style={styles.switchHint}>{t('debts.reflectHint')}</Text>
+                </View>
+                <Switch
+                  value={reflect}
+                  onValueChange={setReflect}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                  thumbColor={colors.bgElevated}
+                />
+              </View>
+            ) : null}
+
+            {!debt && reflect ? (
+              <>
+                <Text style={styles.label}>{t('debts.account')}</Text>
+                <View style={styles.chips}>
+                  {activeCurrencies.map((a) => (
                     <Pressable
                       key={a.id}
                       onPress={() => setAccountId(a.id)}
@@ -485,66 +534,58 @@ function DebtEditor({
                       </Text>
                     </Pressable>
                   ))}
-              </View>
-            </>
-          ) : null}
+                </View>
+              </>
+            ) : null}
+          </ScrollView>
 
-          {debt && debt.payments.length > 0 && onDeletePayment ? (
-            <View style={{ marginTop: spacing.sm }}>
-              {debt.payments.map((payment) => (
-                <Pressable
-                  key={payment.id}
-                  onLongPress={() => onDeletePayment(payment.id)}
-                  style={styles.paymentRow}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.paymentAmount}>
-                      {formatMoney(payment.amount, {
-                        symbol: debt.currency,
-                      })}
-                    </Text>
-                    <Text style={styles.paymentMeta}>
-                      {formatDateShort(payment.date)}
-                      {payment.note ? ` · ${payment.note}` : ''}
-                    </Text>
-                  </View>
-                  <Text style={styles.paymentHint}>•••</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-
-          <Button
-            title={t('debts.save')}
-            onPress={() => {
-              if (!canSave) return;
-              onSave(
-                {
-                  direction,
-                  person: person.trim(),
-                  amount: parsedAmount,
-                  currency,
-                  dueDate: dueDate || undefined,
-                  note: note.trim(),
-                },
-                !debt && reflect ? accountId : null,
-                remind,
-              );
-            }}
-            disabled={!canSave}
-            style={{ marginTop: spacing.lg }}
-          />
-
-          {onDelete ? (
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: Math.max(insets.bottom, spacing.md) },
+            ]}
+          >
             <Button
-              title={t('common.delete')}
-              variant="ghost"
-              onPress={onDelete}
-              textStyle={{ color: colors.expense }}
-              style={{ marginTop: spacing.sm, backgroundColor: 'transparent' }}
+              title={t('debts.save')}
+              onPress={() => {
+                if (!canSave) return;
+                onSave(
+                  {
+                    direction,
+                    person: person.trim(),
+                    amount: parsedAmount,
+                    currency,
+                    dueDate: dueDate || undefined,
+                    note: note.trim(),
+                  },
+                  !debt && reflect ? accountId : null,
+                  remind,
+                );
+              }}
+              disabled={!canSave}
+              style={{ flex: 1 }}
             />
-          ) : null}
+            {onDelete ? (
+              <Pressable onPress={onDelete} style={styles.footerDelete} hitSlop={6}>
+                <Text style={styles.footerDeleteText}>{t('common.delete')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </Pressable>
+
+        {calendarOpen ? (
+          <CalendarModal
+            inline
+            visible
+            value={dueDate || todayISO()}
+            allowFuture
+            onClose={() => setCalendarOpen(false)}
+            onSelect={(iso) => {
+              setDueDate(iso);
+              setCalendarOpen(false);
+            }}
+          />
+        ) : null}
       </Pressable>
     </Modal>
   );
@@ -561,7 +602,7 @@ function PaymentModal({
   visible: boolean;
   debt: Debt | null;
   accounts: Account[];
-  currencyOf: (code: string) => { code: string; symbol: string } | undefined;
+  currencyOf: (code: string) => { code: string; symbol: string };
   onClose: () => void;
   onSave: (input: {
     amount: number;
@@ -572,22 +613,29 @@ function PaymentModal({
   }) => void;
 }) {
   const { t } = useT();
+  const insets = useSafeAreaInsets();
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [date, setDate] = useState(todayISO());
   const [reflect, setReflect] = useState(false);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? 'main');
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   React.useEffect(() => {
     if (!visible || !debt) return;
     const remaining = debtRemaining(debt);
     setAmount(remaining > 0 ? String(remaining).replace('.', ',') : '');
     setNote('');
+    setDate(todayISO());
     setReflect(false);
     setAccountId(accounts[0]?.id ?? 'main');
+    setCalendarOpen(false);
   }, [visible, debt, accounts]);
 
   const parsed = parseAmountInput(amount);
-  const canSave = parsed > 0;
+  const validation = debt ? validatePayment(debt, parsed) : 'notPositive';
+  const canSave = validation === 'ok';
+  const remaining = debt ? debtRemaining(debt) : 0;
 
   return (
     <Modal
@@ -603,79 +651,123 @@ function PaymentModal({
           <Text style={styles.sheetTitle}>{t('debts.paymentTitle')}</Text>
           {debt ? (
             <Text style={styles.sheetSubtitle} numberOfLines={1}>
-              {debt.person} · {formatMoney(debtRemaining(debt), currencyOf(debt.currency))}
+              {debt.person} · {t('debts.remaining')}:{' '}
+              {formatMoney(remaining, currencyOf(debt.currency))}
             </Text>
           ) : null}
 
-          <Text style={styles.label}>{t('debts.paymentAmount')}</Text>
-          <TextInput
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-          />
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={styles.sheetContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <Text style={styles.label}>{t('debts.paymentAmount')}</Text>
+            <TextInput
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              placeholderTextColor={colors.textMuted}
+              style={[styles.input, validation === 'exceeds' && styles.inputError]}
+            />
+            {validation === 'exceeds' ? (
+              <Text style={styles.errorText}>{t('debts.paymentExceeds')}</Text>
+            ) : null}
 
-          <Text style={styles.label}>{t('debts.note')}</Text>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder={t('debts.notePlaceholder')}
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
-          />
+            <Text style={styles.label}>{t('debts.date')}</Text>
+            <Pressable
+              onPress={() => {
+                setCalendarOpen((v) => !v);
+              }}
+              style={styles.dateButton}
+            >
+              <Text style={styles.dateText}>{formatDateShort(date)}</Text>
+            </Pressable>
 
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.switchLabel}>{t('debts.reflect')}</Text>
-              <Text style={styles.switchHint}>{t('debts.reflectHint')}</Text>
+            <Text style={styles.label}>{t('debts.note')}</Text>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              placeholder={t('debts.notePlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchLabel}>{t('debts.reflect')}</Text>
+                <Text style={styles.switchHint}>{t('debts.reflectHint')}</Text>
+              </View>
+              <Switch
+                value={reflect}
+                onValueChange={setReflect}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor={colors.bgElevated}
+              />
             </View>
-            <Switch
-              value={reflect}
-              onValueChange={setReflect}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor={colors.bgElevated}
+
+            {reflect ? (
+              <>
+                <Text style={styles.label}>{t('debts.account')}</Text>
+                <View style={styles.chips}>
+                  {accounts.map((a) => (
+                    <Pressable
+                      key={a.id}
+                      onPress={() => setAccountId(a.id)}
+                      style={[styles.chip, a.id === accountId && styles.chipActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          a.id === accountId && styles.chipTextActive,
+                        ]}
+                      >
+                        {a.emoji} {a.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </ScrollView>
+
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: Math.max(insets.bottom, spacing.md) },
+            ]}
+          >
+            <Button
+              title={t('debts.save')}
+              onPress={() => {
+                if (!canSave) return;
+                onSave({
+                  amount: parsed,
+                  date,
+                  note: note.trim(),
+                  accountId: reflect ? accountId : undefined,
+                  reflect,
+                });
+              }}
+              disabled={!canSave}
+              style={{ flex: 1 }}
             />
           </View>
-
-          {reflect ? (
-            <>
-              <Text style={styles.label}>{t('debts.account')}</Text>
-              <View style={styles.chips}>
-                {accounts.map((a) => (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => setAccountId(a.id)}
-                    style={[styles.chip, a.id === accountId && styles.chipActive]}
-                  >
-                    <Text
-                      style={[styles.chipText, a.id === accountId && styles.chipTextActive]}
-                    >
-                      {a.emoji} {a.name}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          ) : null}
-
-          <Button
-            title={t('debts.save')}
-            onPress={() => {
-              if (!canSave) return;
-              onSave({
-                amount: parsed,
-                date: todayISO(),
-                note: note.trim(),
-                accountId: reflect ? accountId : undefined,
-                reflect,
-              });
-            }}
-            disabled={!canSave}
-            style={{ marginTop: spacing.lg }}
-          />
         </Pressable>
+
+        {calendarOpen ? (
+          <CalendarModal
+            inline
+            visible
+            value={date}
+            onClose={() => setCalendarOpen(false)}
+            onSelect={(iso) => {
+              setDate(iso);
+              setCalendarOpen(false);
+            }}
+          />
+        ) : null}
       </Pressable>
     </Modal>
   );
@@ -730,19 +822,72 @@ const styles = themedStyles((colors) => ({
   avatarText: { color: colors.text, fontSize: 17, fontWeight: '700' },
   person: { color: colors.text, fontSize: 15, fontWeight: '600' },
   meta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  amounts: { alignItems: 'flex-end', maxWidth: 150 },
-  remaining: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  original: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
-  cardActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.sm },
+  amounts: { alignItems: 'flex-end', maxWidth: 160 },
+  remaining: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  original: { color: colors.textMuted, fontSize: 11, marginTop: 2, textTransform: 'uppercase' },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  summaryItem: { color: colors.textDim, fontSize: 12, flexShrink: 1 },
+  track: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.surfaceAlt,
+    overflow: 'hidden',
+    marginTop: spacing.sm,
+  },
+  trackFill: { height: '100%', borderRadius: 3 },
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
   payButton: {
     paddingHorizontal: spacing.md,
-    height: 32,
+    height: 34,
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   payButtonText: { color: colors.primaryHi, fontSize: 13, fontWeight: '700' },
+  historyButton: {
+    paddingHorizontal: spacing.md,
+    height: 34,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historyButtonText: { color: colors.textDim, fontSize: 13, fontWeight: '600' },
+  historyList: {
+    marginTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+    paddingTop: spacing.sm,
+  },
+  historyTitle: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: spacing.xs,
+  },
+  paymentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+  },
+  paymentAmount: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  paymentMeta: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  paymentDelete: { color: colors.expense, fontSize: 12, fontWeight: '600' },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '92%',
@@ -751,9 +896,11 @@ const styles = themedStyles((colors) => ({
     borderTopRightRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
+    paddingTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
   },
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetContent: { paddingBottom: spacing.lg },
   handle: {
     alignSelf: 'center',
     width: 40,
@@ -762,13 +909,20 @@ const styles = themedStyles((colors) => ({
     backgroundColor: colors.border,
     marginBottom: spacing.md,
   },
-  sheetTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: spacing.md,
+  sheetTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  sheetSubtitle: { color: colors.textDim, fontSize: 13, marginTop: spacing.xs },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+    marginHorizontal: -spacing.lg,
+    paddingHorizontal: spacing.lg,
   },
-  sheetSubtitle: { color: colors.textDim, fontSize: 13, marginTop: -spacing.sm, marginBottom: spacing.sm },
+  footerDelete: { height: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  footerDeleteText: { color: colors.expense, fontSize: 14, fontWeight: '600' },
   label: {
     color: colors.textMuted,
     fontSize: 12,
@@ -785,6 +939,8 @@ const styles = themedStyles((colors) => ({
     paddingVertical: 12,
     fontSize: 16,
   },
+  inputError: { borderColor: colors.expense },
+  errorText: { color: colors.expense, fontSize: 12, marginTop: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   chip: {
     height: 36,
@@ -821,14 +977,4 @@ const styles = themedStyles((colors) => ({
   },
   switchLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },
   switchHint: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
-  paymentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSoft,
-  },
-  paymentAmount: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  paymentMeta: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
-  paymentHint: { color: colors.textMuted, fontSize: 14 },
 }));

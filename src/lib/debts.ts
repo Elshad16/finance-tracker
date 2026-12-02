@@ -65,6 +65,24 @@ export function debtRemainingInBase(
   return convertCurrency(remaining, debt.currency, baseCode, rates);
 }
 
+export type PaymentValidation = 'ok' | 'notPositive' | 'exceeds';
+
+/**
+ * Проверка суммы платежа. Переплату запрещаем: остаток в валюте долга
+ * не должен уходить в минус, иначе ломаются итоги и прогресс.
+ * Прощение остатка — это удаление долга, а не платёж.
+ */
+export function validatePayment(debt: Debt, amount: number): PaymentValidation {
+  if (!Number.isFinite(amount) || amount <= 0) return 'notPositive';
+  const remaining = debtRemaining(debt);
+  if (amount > remaining + 0.005) return 'exceeds';
+  return 'ok';
+}
+
+export function removePayment(debt: Debt, paymentId: string): Debt {
+  return { ...debt, payments: debt.payments.filter((p) => p.id !== paymentId) };
+}
+
 export interface DebtsSummary {
   /** Сколько мне должны (в базовой валюте). */
   owedToMeBase: number;

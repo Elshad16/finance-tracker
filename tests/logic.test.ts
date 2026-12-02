@@ -59,6 +59,8 @@ import {
   debtTransactionType,
   ensureDebtCategories,
   openDebts,
+  removePayment,
+  validatePayment,
 } from '../src/lib/debts';
 import {
   accountBalance,
@@ -734,6 +736,61 @@ describe('долги', () => {
     const list = openDebts([later, noDue, overdue], 'owedToMe', '2026-11-15');
     expect(list[0].id).toBe('b');
     expect(list.map((d) => d.id)).toContain('c');
+  });
+
+  it('валидация платежа: переплата запрещена, нулевая сумма тоже', () => {
+    const paid: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 35000, date: '2026-11-01', note: '', createdAt: 1 },
+      ],
+    };
+    expect(validatePayment(paid, 15000)).toBe('ok');
+    expect(validatePayment(paid, 0)).toBe('notPositive');
+    expect(validatePayment(paid, -100)).toBe('notPositive');
+    expect(validatePayment(paid, 15001)).toBe('exceeds');
+    expect(validatePayment(baseDebt, 50000)).toBe('ok');
+    expect(validatePayment(baseDebt, 50001)).toBe('exceeds');
+  });
+
+  it('удаление платежа восстанавливает остаток', () => {
+    const paid: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 20000, date: '2026-11-01', note: '', createdAt: 1 },
+        { id: 'p2', amount: 5000, date: '2026-11-05', note: '', createdAt: 2 },
+      ],
+    };
+    expect(debtRemaining(paid)).toBe(25000);
+    const afterRemove = removePayment(paid, 'p1');
+    expect(afterRemove.payments).toHaveLength(1);
+    expect(debtRemaining(afterRemove)).toBe(45000);
+    expect(debtIsClosed(afterRemove)).toBe(false);
+  });
+
+  it('итоги пересчитываются после частичных выплат в базовой валюте', () => {
+    const partial: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 30000, date: '2026-11-01', note: '', createdAt: 1 },
+      ],
+    };
+    const summary = debtsSummary([partial], rates, 'KZT', '2026-11-01');
+    expect(summary.owedToMeBase).toBe(20000);
+    expect(summary.owedToMeCount).toBe(1);
+  });
+
+  it('после полного погашения долг выпадает из итогов и списка', () => {
+    const closed: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 20000, date: '2026-11-01', note: '', createdAt: 1 },
+        { id: 'p2', amount: 30000, date: '2026-11-02', note: '', createdAt: 2 },
+      ],
+    };
+    expect(debtIsClosed(closed)).toBe(true);
+    expect(debtsSummary([closed], rates, 'KZT', '2026-11-02').owedToMeBase).toBe(0);
+    expect(openDebts([closed], 'owedToMe', '2026-11-02')).toHaveLength(0);
   });
 });
 

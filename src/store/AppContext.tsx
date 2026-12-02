@@ -12,7 +12,11 @@ import { AppState } from 'react-native';
 
 import { openRepository, type TxRepository } from '../db';
 import { normalizeHex } from '../lib/accent';
-import { debtCategoryFor, debtTransactionType } from '../lib/debts';
+import {
+  debtCategoryFor,
+  debtTransactionType,
+  validatePayment,
+} from '../lib/debts';
 import { todayISO } from '../lib/date';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
@@ -109,7 +113,7 @@ interface AppContextValue {
       accountId?: string;
       reflect: boolean;
     },
-  ) => void;
+  ) => boolean;
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
   /** Импорт бэкапа: данные проверяются, ошибки не ломают приложение. */
   importData: (raw: unknown) => ImportResult;
@@ -643,9 +647,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
     ) => {
       const debt = dataRef.current.debts.find((d) => d.id === debtId);
-      if (!debt) return;
+      if (!debt) return false;
       const amount = roundMoney(input.amount);
-      if (!Number.isFinite(amount) || amount <= 0) return;
+      if (validatePayment(debt, amount) !== 'ok') return false;
 
       const payment: DebtPayment = {
         id: makeId(),
@@ -688,6 +692,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ?.insert(tx)
           .catch((err) => reportError('Не удалось сохранить операцию', err));
       }
+      return true;
     },
     [reportError],
   );
