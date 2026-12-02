@@ -256,6 +256,11 @@ export const kk: Dictionary = {
     channelName: 'Еске салғыштар',
     debtReminderTitle: 'Қарызды қайтару мерзімі',
     debtReminderBody: '{{person}}: {{amount}}',
+    digestTitle: 'Күн қорытындысы',
+    subscriptionTitle: 'Жақында шегерім',
+    subscriptionBody: '{{days}} күннен кейін {{name}} шегеріледі, {{amount}}',
+    testTitle: 'Сынақ хабарламасы',
+    testBody: 'Хабарламалар жұмыс істейді. Қосымшаны ашу үшін басыңыз.',
   },
   plural: {
     records: 'жазба|жазба|жазба',

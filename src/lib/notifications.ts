@@ -1,28 +1,17 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { t } from '../i18n';
+import type { Subscription } from '../types';
+import { reminderDates, daysBetween } from './subscriptions';
+import { todayISO } from './date';
 
 const CHANNEL_ID = 'reminders';
-/** Идентификатор ежедневного напоминания (чтобы не трогать напоминания о долгах). */
-const DAILY_ID = 'daily-reminder';
 
-export type ReminderResult =
-  | { ok: true }
-  | { ok: false; reason: 'permission' | 'unsupported'; message?: string };
-
-export interface DebtReminderInput {
-  debtId: string;
-  person: string;
-  /** Уже отформатированная сумма с валютой. */
-  amount: string;
-  /** Срок вида YYYY-MM-DD. */
-  dueDate: string;
-}
-
-export type DebtReminderResult =
-  | { ok: true; identifier: string }
-  | { ok: false; reason: 'permission' | 'unsupported'; message?: string };
+/** Стабильные идентификаторы: отмена только по ним, без cancelAll. */
+export const DAILY_ID = 'reminder-daily';
+export const DIGEST_PREFIX = 'digest-d';
+export const DIGEST_DAYS = 7;
 
 // Регистрация обработчика не должна ронять приложение, если модуль недоступен.
 try {
@@ -38,11 +27,12 @@ try {
   console.warn('Не удалось настроить обработчик уведомлений:', err);
 }
 
-/**
- * Создание канала может упасть в Expo Go (нативный модуль каналов отсутствует),
- * поэтому ошибку глушим и просто планируем без канала.
- */
-async function ensureChannel(): Promise<boolean> {
+export type ReminderResult =
+  | { ok: true; identifier?: string }
+  | { ok: false; reason: 'permission' | 'unsupported'; message?: string };
+
+/** Android 13+: сначала канал, потом разрешение — иначе системный запрос может не появиться. */
+export async function ensureChannel(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
   try {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -70,17 +60,42 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
+async function cancelById(identifier: string): Promise<void> {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(identifier);
+  } catch {
+    /* уведомления могло не быть */
+  }
+}
+
+async function cancelByPrefix(prefix: string): Promise<void> {
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      all
+        .filter((item) => item.identifier.startsWith(prefix))
+        .map((item) =>
+          Notifications.cancelScheduledNotificationAsync(item.identifier).catch(
+            () => undefined,
+          ),
+        ),
+    );
+  } catch (err) {
+    console.warn('Не удалось отменить уведомления по префиксу:', err);
+  }
+}
+
+/** Ежедневное напоминание «записать траты». */
 export async function scheduleDailyReminder(
   hour: number,
   minute: number,
 ): Promise<ReminderResult> {
+  const hasChannel = await ensureChannel();
   const granted = await requestNotificationPermission();
   if (!granted) return { ok: false, reason: 'permission' };
 
-  const hasChannel = await ensureChannel();
-
   try {
-    await Notifications.cancelScheduledNotificationAsync(DAILY_ID).catch(() => undefined);
+    await cancelById(DAILY_ID);
     await Notifications.scheduleNotificationAsync({
       identifier: DAILY_ID,
       content: {
@@ -95,29 +110,78 @@ export async function scheduleDailyReminder(
         ...(hasChannel ? { channelId: CHANNEL_ID } : {}),
       },
     });
-    return { ok: true };
+    return { ok: true, identifier: DAILY_ID };
   } catch (err) {
     console.warn('Не удалось запланировать напоминание:', err);
     return { ok: false, reason: 'unsupported', message: String(err) };
   }
 }
 
-/** Отменяет только ежедневное напоминание, не трогая напоминания о долгах. */
+/** Отменяет только ежедневное напоминание (не трогает сводки и долги). */
 export async function cancelReminders(): Promise<void> {
-  try {
-    await Notifications.cancelScheduledNotificationAsync(DAILY_ID);
-  } catch (err) {
-    console.warn('Не удалось отменить напоминания:', err);
-  }
+  await cancelById(DAILY_ID);
 }
 
 /**
- * Планирует напоминание о сроке возврата долга (в 10:00 дня срока).
- * Если дата уже прошла — уведомление не создаётся.
+ * Ежедневная сводка: 7 уведомлений на ближайшие дни.
+ * Первое — с актуальными цифрами за сегодня, остальные — нейтральный текст.
  */
-export async function scheduleDebtReminder(
-  input: DebtReminderInput,
-): Promise<DebtReminderResult> {
+export async function scheduleDigestReminders(input: {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+  todayText: string;
+  neutralText: string;
+}): Promise<ReminderResult> {
+  const hasChannel = await ensureChannel();
+  await cancelByPrefix(DIGEST_PREFIX);
+  if (!input.enabled) return { ok: true };
+
+  const granted = await requestNotificationPermission();
+  if (!granted) return { ok: false, reason: 'permission' };
+
+  try {
+    const now = new Date();
+    for (let day = 0; day < DIGEST_DAYS; day += 1) {
+      const when = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + day,
+        input.hour,
+        input.minute,
+        0,
+        0,
+      );
+      if (when.getTime() <= now.getTime()) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${DIGEST_PREFIX}${day}`,
+        content: {
+          title: t('notifications.digestTitle'),
+          body: day === 0 ? input.todayText : input.neutralText,
+          sound: false,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: when,
+          ...(hasChannel ? { channelId: CHANNEL_ID } : {}),
+        },
+      });
+    }
+    return { ok: true };
+  } catch (err) {
+    console.warn('Не удалось запланировать сводку:', err);
+    return { ok: false, reason: 'unsupported', message: String(err) };
+  }
+}
+
+/** Напоминание о сроке долга (в 10:00 дня срока). */
+export async function scheduleDebtReminder(input: {
+  debtId: string;
+  person: string;
+  amount: string;
+  dueDate: string;
+}): Promise<ReminderResult> {
+  const hasChannel = await ensureChannel();
   const granted = await requestNotificationPermission();
   if (!granted) return { ok: false, reason: 'permission' };
 
@@ -128,10 +192,8 @@ export async function scheduleDebtReminder(
   }
 
   const identifier = `debt_${input.debtId}`;
-  const hasChannel = await ensureChannel();
-
   try {
-    await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => undefined);
+    await cancelById(identifier);
     await Notifications.scheduleNotificationAsync({
       identifier,
       content: {
@@ -156,9 +218,123 @@ export async function scheduleDebtReminder(
 }
 
 export async function cancelDebtReminder(debtId: string): Promise<void> {
+  await cancelById(`debt_${debtId}`);
+}
+
+/**
+ * Напоминания по подписке за N дней до платежа (окно 60 дней).
+ * Все уведомления подписки имеют префикс sub-<id>- и пересоздаются целиком.
+ */
+export async function scheduleSubscriptionReminders(
+  subscription: Subscription,
+  amountText: string,
+  hour: number = 10,
+  minute: number = 0,
+  today: string = todayISO(),
+): Promise<ReminderResult> {
+  const hasChannel = await ensureChannel();
+  await cancelByPrefix(`sub-${subscription.id}-`);
+  if (!subscription.active) return { ok: true };
+
+  const granted = await requestNotificationPermission();
+  if (!granted) return { ok: false, reason: 'permission' };
+
+  const items = reminderDates(subscription, today, 60);
   try {
-    await Notifications.cancelScheduledNotificationAsync(`debt_${debtId}`);
+    for (const item of items) {
+      const [y, m, d] = item.date.split('-').map(Number);
+      const when = new Date(y, m - 1, d, hour, minute, 0, 0);
+      if (when.getTime() <= Date.now()) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: item.id,
+        content: {
+          title: t('notifications.subscriptionTitle'),
+          body: t('notifications.subscriptionBody', {
+            days: item.daysBefore,
+            name: subscription.name,
+            amount: amountText,
+          }),
+          sound: false,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: when,
+          ...(hasChannel ? { channelId: CHANNEL_ID } : {}),
+        },
+      });
+    }
+    return { ok: true };
   } catch (err) {
-    console.warn('Не удалось отменить напоминание о долге:', err);
+    console.warn('Не удалось запланировать напоминания подписки:', err);
+    return { ok: false, reason: 'unsupported', message: String(err) };
   }
+}
+
+export async function cancelSubscriptionReminders(subscriptionId: string): Promise<void> {
+  await cancelByPrefix(`sub-${subscriptionId}-`);
+}
+
+export type PermissionStatus = 'granted' | 'denied' | 'undetermined' | 'unknown';
+
+export interface NotificationDiagnostics {
+  permission: PermissionStatus;
+  scheduled: number;
+}
+
+/** Диагностика для настроек: статус разрешения и число запланированных. */
+export async function getNotificationDiagnostics(): Promise<NotificationDiagnostics> {
+  try {
+    const permission = await Notifications.getPermissionsAsync();
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    return {
+      permission: permission.granted
+        ? 'granted'
+        : permission.canAskAgain
+          ? 'undetermined'
+          : 'denied',
+      scheduled: scheduled.length,
+    };
+  } catch {
+    return { permission: 'unknown', scheduled: 0 };
+  }
+}
+
+/** Тестовое уведомление через 5 секунд. */
+export async function sendTestNotification(): Promise<ReminderResult> {
+  const hasChannel = await ensureChannel();
+  const granted = await requestNotificationPermission();
+  if (!granted) return { ok: false, reason: 'permission' };
+  try {
+    await cancelById('test-5s');
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'test-5s',
+      content: {
+        title: t('notifications.testTitle'),
+        body: t('notifications.testBody'),
+        sound: false,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 5,
+        ...(hasChannel ? { channelId: CHANNEL_ID } : {}),
+      },
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: 'unsupported', message: String(err) };
+  }
+}
+
+/** Открыть системные настройки приложения (разрешения, автозапуск). */
+export async function openSystemSettings(): Promise<void> {
+  try {
+    await Linking.openSettings();
+  } catch (err) {
+    console.warn('Не удалось открыть настройки:', err);
+  }
+}
+
+/** Сколько дней до плановой даты (для UI). */
+export function daysUntil(dateISO: string, today: string = todayISO()): number {
+  return Math.max(0, daysBetween(today, dateISO));
 }

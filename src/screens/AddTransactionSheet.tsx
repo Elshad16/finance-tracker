@@ -4,7 +4,6 @@ import {
   Alert,
   BackHandler,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -13,11 +12,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CurrencyPill, CurrencyPickerModal } from '../components/CurrencyPicker';
 import { CalendarModal } from '../components/CalendarModal';
 import { Keypad } from '../components/Keypad';
+import { ScreenModal } from '../components/ScreenModal';
 import { CategoryAvatar } from '../components/TxRow';
 import { lastUsedAccountId } from '../lib/accounts';
 import { useT } from '../i18n';
@@ -46,7 +45,6 @@ export function AddTransactionSheet({
 }) {
   const { data, addTransaction, updateTransaction, deleteTransaction } = useApp();
   const { t } = useT();
-  const insets = useSafeAreaInsets();
 
   const [type, setType] = useState<TxType>(defaultType);
   const [amountStr, setAmountStr] = useState('');
@@ -223,18 +221,12 @@ export function AddTransactionSheet({
   const accent = type === 'income' ? colors.income : colors.expense;
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      presentationStyle="fullScreen"
-    >
+    <ScreenModal visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.root}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+        <View style={styles.header}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
             <Text style={styles.cancel}>{t('common.cancel')}</Text>
           </Pressable>
@@ -364,12 +356,7 @@ export function AddTransactionSheet({
           </View>
         </ScrollView>
 
-        <View
-          style={[
-            styles.bottom,
-            { paddingBottom: Math.max(insets.bottom, spacing.md) },
-          ]}
-        >
+        <View style={styles.bottom}>
           {noteFocused ? null : (
             <>
               <View style={styles.opRow}>
@@ -422,7 +409,7 @@ export function AddTransactionSheet({
           onSelect={setDate}
         />
       </KeyboardAvoidingView>
-    </Modal>
+    </ScreenModal>
   );
 }
 
@@ -433,6 +420,7 @@ const styles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSoft,
@@ -537,6 +525,9 @@ const styles = themedStyles((colors) => ({
   bottom: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
+    // Нижний системный отступ (жестовая панель) уже добавляет SafeAreaView
+    // в ScreenModal, поэтому здесь только «воздух» между клавиатурой и кнопкой.
+    paddingBottom: spacing.md,
     backgroundColor: colors.bgElevated,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSoft,

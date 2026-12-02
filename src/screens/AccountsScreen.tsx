@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '../components/Icon';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, Divider, EmptyState, SectionTitle } from '../components/ui';
 import { useT } from '../i18n';
 import {
@@ -123,15 +124,12 @@ export function AccountsScreen({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ {t('common.back')}</Text>
-        </Pressable>
-        <Text style={styles.title}>{t('accounts.title')}</Text>
-        <Pressable onPress={openNew} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.add}>{t('accounts.addAction')}</Text>
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title={t('accounts.title')}
+        onBack={onClose}
+        rightLabel={t('accounts.addAction')}
+        onRight={openNew}
+      />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -291,6 +289,7 @@ function AccountEditor({
   onDelete?: () => void;
 }) {
   const { t } = useT();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('💳');
   const [currency, setCurrency] = useState(defaultCurrency);
@@ -307,7 +306,10 @@ function AccountEditor({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+        <Pressable
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <View style={styles.handle} />
           <Text style={styles.sheetTitle}>
             {account ? t('accounts.editTitle') : t('accounts.newTitle')}
@@ -416,6 +418,7 @@ function TransferModal({
   }) => void;
 }) {
   const { t } = useT();
+  const insets = useSafeAreaInsets();
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
   const [amount, setAmount] = useState('');
@@ -440,7 +443,10 @@ function TransferModal({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+        <Pressable
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <View style={styles.handle} />
           <Text style={styles.sheetTitle}>{t('accounts.transferTitle')}</Text>
 
@@ -522,17 +528,6 @@ function TransferModal({
 
 const styles = themedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerBtn: { minWidth: 84 },
-  back: { color: colors.textDim, fontSize: 15 },
-  add: { color: colors.primaryHi, fontSize: 15, fontWeight: '600', textAlign: 'right' },
-  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   content: { paddingHorizontal: spacing.lg },
   totalCard: {
     backgroundColor: colors.card,

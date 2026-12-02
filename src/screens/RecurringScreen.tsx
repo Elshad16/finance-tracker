@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { Button, EmptyState, Segmented } from '../components/ui';
@@ -44,22 +45,15 @@ export function RecurringScreen({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ {t('common.back')}</Text>
-        </Pressable>
-        <Text style={styles.title}>{t('recurring.title')}</Text>
-        <Pressable
-          onPress={() => {
-            setEditing(null);
-            setEditorOpen(true);
-          }}
-          hitSlop={10}
-          style={styles.headerBtn}
-        >
-          <Text style={styles.add}>{t('recurring.newAction')}</Text>
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title={t('recurring.title')}
+        onBack={onClose}
+        rightLabel={t('recurring.newAction')}
+        onRight={() => {
+          setEditing(null);
+          setEditorOpen(true);
+        }}
+      />
 
       <ScrollView
         contentContainerStyle={[
@@ -169,6 +163,7 @@ function RecurringEditor({
 }) {
   const { data } = useApp();
   const { t } = useT();
+  const insets = useSafeAreaInsets();
   const base = baseCurrencyOf(data.settings);
   const [type, setType] = useState<TxType>('expense');
   const [amountStr, setAmountStr] = useState('');
@@ -208,7 +203,10 @@ function RecurringEditor({
       statusBarTranslucent
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+        <Pressable
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <View style={styles.handle} />
           <Text style={styles.sheetTitle}>
             {rule ? t('recurring.editTitle') : t('recurring.newTitle')}
@@ -315,17 +313,6 @@ function RecurringEditor({
 
 const styles = themedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerBtn: { minWidth: 80 },
-  back: { color: colors.textDim, fontSize: 15 },
-  add: { color: colors.primaryHi, fontSize: 15, fontWeight: '600', textAlign: 'right' },
-  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   content: {
     paddingHorizontal: spacing.lg,
     width: '100%',

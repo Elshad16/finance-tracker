@@ -254,6 +254,11 @@ export const en: Dictionary = {
     channelName: 'Reminders',
     debtReminderTitle: 'Debt due date',
     debtReminderBody: '{{person}}: {{amount}}',
+    digestTitle: 'Daily summary',
+    subscriptionTitle: 'Upcoming charge',
+    subscriptionBody: 'In {{days}} days: {{name}}, {{amount}}',
+    testTitle: 'Test notification',
+    testBody: 'Notifications work. Tap to open the app.',
   },
   plural: {
     records: 'entry|entries|entries',

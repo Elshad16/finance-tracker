@@ -257,6 +257,11 @@ export const ru = {
     channelName: 'Напоминания',
     debtReminderTitle: 'Срок возврата долга',
     debtReminderBody: '{{person}}: {{amount}}',
+    digestTitle: 'Итоги дня',
+    subscriptionTitle: 'Скоро списание',
+    subscriptionBody: 'Через {{days}} дн. спишется {{name}}, {{amount}}',
+    testTitle: 'Тестовое уведомление',
+    testBody: 'Уведомления работают. Нажмите, чтобы открыть приложение.',
   },
   plural: {
     records: 'запись|записи|записей',

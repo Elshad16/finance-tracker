@@ -20,7 +20,15 @@ import {
 import { currentMonthKey, todayISO } from '../lib/date';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
-import { roundMoney } from '../lib/money';
+import { buildDigestText, buildNeutralDigestText } from '../lib/digest';
+import { formatMoney, roundMoney } from '../lib/money';
+import { duePayments } from '../lib/subscriptions';
+import {
+  cancelReminders,
+  scheduleDailyReminder,
+  scheduleDigestReminders,
+  scheduleSubscriptionReminders,
+} from '../lib/notifications';
 import { applyAutoRates, fetchNbkRates, isRatesStale } from '../lib/rates';
 import { applyRecurring } from '../lib/recurring';
 import { getLanguage, pluralIndex, t } from '../i18n';
@@ -29,6 +37,8 @@ import type {
   Account,
   AppData,
   Debt,
+  Subscription,
+  WorkDay,
   DebtPayment,
   Category,
   Goal,
@@ -120,6 +130,12 @@ interface AppContextValue {
     },
   ) => boolean;
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
+  addWorkDay: (input: Omit<WorkDay, 'id' | 'createdAt'>) => string;
+  updateWorkDay: (id: string, patch: Partial<Omit<WorkDay, 'id'>>) => void;
+  deleteWorkDay: (id: string) => void;
+  addSubscription: (input: Omit<Subscription, 'id' | 'createdAt'>) => string;
+  updateSubscription: (id: string, patch: Partial<Omit<Subscription, 'id'>>) => void;
+  deleteSubscription: (id: string) => void;
   /** Импорт бэкапа: данные проверяются, ошибки не ломают приложение. */
   importData: (raw: unknown) => ImportResult;
   /** Замена данных изнутри приложения (например, смена базовой валюты). */
@@ -164,6 +180,160 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     setAccent(data.settings.accentColor ? normalizeHex(data.settings.accentColor) : null);
   }, [ready, data.settings.accentColor, setAccent]);
+
+  // Ежедневное напоминание: перепланируется при запуске и смене настроек.
+  useEffect(() => {
+    if (!ready) return;
+    const { reminder } = data.settings;
+    if (reminder.enabled) {
+      scheduleDailyReminder(reminder.hour, reminder.minute).catch(() => undefined);
+    } else {
+      cancelReminders().catch(() => undefined);
+    }
+  }, [ready, data.settings.reminder]);
+
+  // Ежедневная сводка: 7 уведомлений, первое — с цифрами за сегодня.
+  useEffect(() => {
+    if (!ready) return;
+    const settings = data.settings;
+    const digest = settings.digest ?? { enabled: false, hour: 21, minute: 0 };
+    const timer = setTimeout(() => {
+      if (!digest.enabled) {
+        scheduleDigestReminders({
+          enabled: false,
+          hour: digest.hour,
+          minute: digest.minute,
+          todayText: '',
+          neutralText: '',
+        }).catch(() => undefined);
+        return;
+      }
+      const today = todayISO();
+      const baseCurrency = settings.currencies.find(
+        (c) => c.code === settings.baseCurrency,
+      );
+      const toBase = (tx: Transaction) => tx.amount * (tx.rate > 0 ? tx.rate : 1);
+      const todays = data.transactions.filter((tx) => tx.date === today);
+      const expenses = todays
+        .filter((tx) => tx.type === 'expense')
+        .reduce((sum, tx) => sum + toBase(tx), 0);
+      const incomes = todays
+        .filter((tx) => tx.type === 'income')
+        .reduce((sum, tx) => sum + toBase(tx), 0);
+
+      const month = currentMonthKey();
+      const budgetIds = Object.keys(data.budgets);
+      let budgetLeft: number | null = null;
+      if (budgetIds.length > 0) {
+        const limits = budgetIds.reduce((sum, id) => sum + data.budgets[id], 0);
+        const spent = data.transactions
+          .filter(
+            (tx) =>
+              tx.type === 'expense' &&
+              budgetIds.includes(tx.categoryId) &&
+              tx.date.startsWith(`${month}-`),
+          )
+          .reduce((sum, tx) => sum + toBase(tx), 0);
+        budgetLeft = limits - spent;
+      }
+
+      const todayText = buildDigestText(
+        {
+          expenses,
+          incomes,
+          budgetLeft,
+          hasRecords: todays.length > 0,
+          currency: { symbol: baseCurrency?.symbol ?? settings.baseCurrency },
+        },
+        { format: (amount, currency) => formatMoney(amount, currency), t },
+      );
+
+      scheduleDigestReminders({
+        enabled: true,
+        hour: digest.hour,
+        minute: digest.minute,
+        todayText,
+        neutralText: buildNeutralDigestText({ t }),
+      }).catch(() => undefined);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [
+    ready,
+    data.settings.digest,
+    data.settings.baseCurrency,
+    data.settings.currencies,
+    data.transactions,
+    data.budgets,
+    t,
+  ]);
+
+  // Напоминания подписок за 7/3 дня: пересоздаются при изменениях и запуске.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      for (const subscription of data.subscriptions) {
+        const currency = data.settings.currencies.find(
+          (c) => c.code === subscription.currency,
+        );
+        scheduleSubscriptionReminders(
+          subscription,
+          formatMoney(subscription.amount, currency),
+        ).catch(() => undefined);
+      }
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [ready, data.subscriptions, data.settings.currencies]);
+
+  // Подписки: создаём операции за наступившие платежи (догон, без дублей).
+  useEffect(() => {
+    if (!ready) return;
+    if (!data.subscriptions.some((s) => s.active)) return;
+    const timer = setTimeout(() => {
+      const today = todayISO();
+      setData((prev) => {
+        const created: Transaction[] = [];
+        const subscriptions = prev.subscriptions.map((subscription) => {
+          const due = duePayments(subscription, today, subscription.lastAppliedDate);
+          if (due.dates.length === 0) return subscription;
+          const currency = prev.settings.currencies.find(
+            (c) => c.code === subscription.currency,
+          );
+          for (const date of due.dates) {
+            created.push({
+              id: makeId(),
+              type: 'expense',
+              amount: subscription.amount,
+              currency: subscription.currency,
+              rate: currency && currency.rate > 0 ? currency.rate : 1,
+              categoryId: subscription.categoryId,
+              accountId: subscription.accountId ?? prev.accounts[0]?.id ?? 'main',
+              date,
+              note: subscription.name,
+              createdAt: Date.now(),
+            });
+          }
+          return {
+            ...subscription,
+            lastAppliedDate: due.lastApplied ?? subscription.lastAppliedDate,
+          };
+        });
+        if (created.length === 0) return prev;
+        for (const tx of created) {
+          repoRef.current
+            ?.insert(tx)
+            .catch((err) =>
+              console.warn('Не удалось сохранить платёж подписки:', err),
+            );
+        }
+        return {
+          ...prev,
+          subscriptions,
+          transactions: [...created, ...prev.transactions],
+        };
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [ready, data.subscriptions]);
 
   useEffect(() => {
     if (!notice) return;
@@ -773,6 +943,60 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [reportError]);
 
+  const addWorkDay = useCallback((input: Omit<WorkDay, 'id' | 'createdAt'>) => {
+    const day: WorkDay = { ...input, id: makeId(), createdAt: Date.now() };
+    setData((prev) => ({ ...prev, workDays: [day, ...prev.workDays] }));
+    return day.id;
+  }, []);
+
+  const updateWorkDay = useCallback((id: string, patch: Partial<Omit<WorkDay, 'id'>>) => {
+    setData((prev) => ({
+      ...prev,
+      workDays: prev.workDays.map((day) => (day.id === id ? { ...day, ...patch } : day)),
+    }));
+  }, []);
+
+  const deleteWorkDay = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, workDays: prev.workDays.filter((day) => day.id !== id) }));
+  }, []);
+
+  const addSubscription = useCallback(
+    (input: Omit<Subscription, 'id' | 'createdAt'>) => {
+      const subscription: Subscription = {
+        ...input,
+        amount: roundMoney(input.amount),
+        id: makeId(),
+        createdAt: Date.now(),
+      };
+      setData((prev) => ({ ...prev, subscriptions: [subscription, ...prev.subscriptions] }));
+      return subscription.id;
+    },
+    [],
+  );
+
+  const updateSubscription = useCallback(
+    (id: string, patch: Partial<Omit<Subscription, 'id'>>) => {
+      const safePatch =
+        typeof patch.amount === 'number'
+          ? { ...patch, amount: roundMoney(patch.amount) }
+          : patch;
+      setData((prev) => ({
+        ...prev,
+        subscriptions: prev.subscriptions.map((s) =>
+          s.id === id ? { ...s, ...safePatch } : s,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteSubscription = useCallback((id: string) => {
+    setData((prev) => ({
+      ...prev,
+      subscriptions: prev.subscriptions.filter((s) => s.id !== id),
+    }));
+  }, []);
+
   const importData = useCallback(
     (raw: unknown): ImportResult => {
       const cleaned = sanitizeAppData(raw);
@@ -853,6 +1077,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteDebt,
       addDebtPayment,
       deleteDebtPayment,
+      addWorkDay,
+      updateWorkDay,
+      deleteWorkDay,
+      addSubscription,
+      updateSubscription,
+      deleteSubscription,
       importData,
       replaceData,
       resetData,
@@ -889,6 +1119,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteDebt,
       addDebtPayment,
       deleteDebtPayment,
+      addWorkDay,
+      updateWorkDay,
+      deleteWorkDay,
+      addSubscription,
+      updateSubscription,
+      deleteSubscription,
       importData,
       replaceData,
       resetData,
@@ -934,6 +1170,12 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteDebt,
     addDebtPayment,
     deleteDebtPayment,
+    addWorkDay,
+    updateWorkDay,
+    deleteWorkDay,
+    addSubscription,
+    updateSubscription,
+    deleteSubscription,
     importData,
     replaceData,
     resetData,
@@ -966,6 +1208,12 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteDebt,
     addDebtPayment,
     deleteDebtPayment,
+    addWorkDay,
+    updateWorkDay,
+    deleteWorkDay,
+    addSubscription,
+    updateSubscription,
+    deleteSubscription,
     importData,
     replaceData,
     resetData,

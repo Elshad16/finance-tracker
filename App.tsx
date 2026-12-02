@@ -245,38 +245,43 @@ function Shell() {
         onDirtyChange={setSheetDirty}
       />
 
+      {/*
+        Оверлеи позиционируются абсолютно и не наследуют paddingTop корня
+        (в Yoga absolute-ребёнок отсчитывается от border-box без учёта padding),
+        поэтому сдвигаем их ниже статус-бара сами.
+      */}
       {overlay === 'categories' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
           <CategoriesScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'currencies' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
           <CurrenciesScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'budgets' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
           <BudgetsScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'goals' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
           <GoalsScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'recurring' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
           <RecurringScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'debts' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
           <DebtsScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}
       {overlay === 'accounts' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
           <AccountsScreen onClose={() => setOverlay(null)} />
         </View>
       ) : null}

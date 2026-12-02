@@ -197,6 +197,8 @@ export interface Subscription {
   active: boolean;
   /** За сколько дней напоминать до платежа. */
   remindDaysBefore: number[];
+  /** Последний период, за который создана операция. */
+  lastAppliedDate?: string;
   createdAt: number;
 }
 

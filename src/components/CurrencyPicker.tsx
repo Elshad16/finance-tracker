@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatNumber } from '../lib/money';
 import { useT } from '../i18n';
@@ -36,6 +37,7 @@ export function CurrencyPickerModal({
 }) {
   const [query, setQuery] = useState('');
   const { t } = useT();
+  const insets = useSafeAreaInsets();
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -50,7 +52,10 @@ export function CurrencyPickerModal({
 
   const content = (
     <Pressable style={styles.backdrop} onPress={onClose}>
-      <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+      <Pressable
+        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+        onPress={(e) => e.stopPropagation()}
+      >
         <View style={styles.handle} />
         <Text style={styles.title}>{t('picker.title')}</Text>
         <TextInput

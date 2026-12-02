@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { Button, EmptyState } from '../components/ui';
@@ -79,13 +80,7 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ {t('common.back')}</Text>
-        </Pressable>
-        <Text style={styles.title}>{t('budgets.title')}</Text>
-        <View style={styles.headerBtn} />
-      </View>
+      <ScreenHeader title={t('budgets.title')} onBack={onClose} />
 
       <ScrollView
         contentContainerStyle={[
@@ -205,16 +200,6 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
 
 const styles = themedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerBtn: { minWidth: 80 },
-  back: { color: colors.textDim, fontSize: 15 },
-  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   content: {
     paddingHorizontal: spacing.lg,
     width: '100%',

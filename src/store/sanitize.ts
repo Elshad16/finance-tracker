@@ -210,6 +210,10 @@ export function sanitizeSubscriptions(
         s.remindDaysBefore.every((d) => typeof d === 'number' && d >= 0 && d <= 60)
           ? s.remindDaysBefore
           : [7, 3],
+      lastAppliedDate:
+        typeof s.lastAppliedDate === 'string' && ISO_DATE.test(s.lastAppliedDate)
+          ? s.lastAppliedDate
+          : undefined,
       createdAt:
         typeof s.createdAt === 'number' && Number.isFinite(s.createdAt)
           ? s.createdAt

@@ -156,3 +156,41 @@ export function reminderDates(
   }
   return reminders;
 }
+
+export interface DuePayments {
+  /** Даты платежей, которые нужно создать (по возрастанию). */
+  dates: string[];
+  /** Последний учтённый платёж (для lastAppliedDate). */
+  lastApplied: string | null;
+}
+
+/**
+ * Платежи подписки, которые «наступили» к сегодняшнему дню и ещё не созданы.
+ * Не больше maxCount последних периодов (защита от длинного хвоста).
+ */
+export function duePayments(
+  subscription: Subscription,
+  today: string = todayISO(),
+  lastApplied?: string,
+  maxCount = 36,
+): DuePayments {
+  if (!subscription.active) return { dates: [], lastApplied: lastApplied ?? null };
+
+  let cursor = lastApplied
+    ? addPeriod(lastApplied, subscription.period, subscription.everyMonths)
+    : subscription.firstPaymentDate;
+  const dates: string[] = [];
+  let guard = 0;
+  while (cursor <= today && guard < 600) {
+    dates.push(cursor);
+    cursor = addPeriod(cursor, subscription.period, subscription.everyMonths);
+    guard += 1;
+  }
+
+  if (dates.length === 0) return { dates: [], lastApplied: lastApplied ?? null };
+  if (dates.length > maxCount) {
+    const tail = dates.slice(-maxCount);
+    return { dates: tail, lastApplied: tail[tail.length - 1] };
+  }
+  return { dates, lastApplied: dates[dates.length - 1] };
+}

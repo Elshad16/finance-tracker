@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarModal } from '../components/CalendarModal';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { useT } from '../i18n';
 import { ratesFromCurrencies } from '../lib/accounts';
@@ -124,15 +125,12 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ {t('common.back')}</Text>
-        </Pressable>
-        <Text style={styles.title}>{t('debts.title')}</Text>
-        <Pressable onPress={openNew} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.add}>{t('debts.addAction')}</Text>
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title={t('debts.title')}
+        onBack={onClose}
+        rightLabel={t('debts.addAction')}
+        onRight={openNew}
+      />
 
       <ScrollView
         contentContainerStyle={[
@@ -775,17 +773,6 @@ function PaymentModal({
 
 const styles = themedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerBtn: { minWidth: 84 },
-  back: { color: colors.textDim, fontSize: 15 },
-  add: { color: colors.primaryHi, fontSize: 15, fontWeight: '600', textAlign: 'right' },
-  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   content: { paddingHorizontal: spacing.lg },
   totalCard: {
     backgroundColor: colors.card,

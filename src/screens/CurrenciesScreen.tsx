@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Divider } from '../components/ui';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { useT } from '../i18n';
 import { currencyName } from '../i18n/labels';
 import { CURRENCY_CATALOG } from '../lib/defaults';
@@ -197,15 +198,12 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.back}>‹ {t('common.back')}</Text>
-        </Pressable>
-        <Text style={styles.title}>{t('currenciesScreen.title')}</Text>
-        <Pressable onPress={() => setAdding(true)} hitSlop={10} style={styles.headerBtn}>
-          <Text style={styles.add}>{t('currenciesScreen.addAction')}</Text>
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title={t('currenciesScreen.title')}
+        onBack={onClose}
+        rightLabel={t('currenciesScreen.addAction')}
+        onRight={() => setAdding(true)}
+      />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
@@ -344,7 +342,10 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
         statusBarTranslucent
       >
         <Pressable style={styles.backdropBottom} onPress={() => setAdding(false)}>
-          <Pressable style={styles.sheetBottom} onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            style={[styles.sheetBottom, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+            onPress={(e) => e.stopPropagation()}
+          >
             <View style={styles.handle} />
             <Text style={styles.sheetTitle}>{t('currenciesScreen.addTitle')}</Text>
             <TextInput
@@ -401,17 +402,6 @@ export function CurrenciesScreen({ onClose }: { onClose: () => void }) {
 
 const styles = themedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerBtn: { minWidth: 84 },
-  back: { color: colors.textDim, fontSize: 15 },
-  add: { color: colors.primaryHi, fontSize: 15, fontWeight: '600', textAlign: 'right' },
-  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   content: {
     paddingHorizontal: spacing.lg,
     width: '100%',

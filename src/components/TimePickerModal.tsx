@@ -1,6 +1,7 @@
 import { themedStyles } from '../theme';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing } from '../theme';
 import { t } from '../i18n';
@@ -23,6 +24,7 @@ export function TimePickerModal({
 }) {
   const [h, setH] = useState(hour);
   const [m, setM] = useState(minute);
+  const insets = useSafeAreaInsets();
 
   React.useEffect(() => {
     if (visible) {
@@ -40,7 +42,10 @@ export function TimePickerModal({
       statusBarTranslucent
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+        <Pressable
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <Text style={styles.title}>{t('dialogs.timeTitle')}</Text>
 
           <View style={styles.columns}>

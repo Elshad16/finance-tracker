@@ -1,5 +1,6 @@
 import {
   addPeriod,
+  duePayments,
   daysBetween,
   monthlyCost,
   nextPaymentDate,
@@ -98,5 +99,45 @@ describe('подписки: даты и стоимость', () => {
   it('daysBetween считает календарные дни', () => {
     expect(daysBetween('2026-11-01', '2026-11-10')).toBe(9);
     expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+  });
+});
+
+describe('подписки: создание платежей', () => {
+  it('создаёт все пропущенные недели', () => {
+    const weekly = makeSub({ period: 'week', firstPaymentDate: '2026-11-01' });
+    const due = duePayments(weekly, '2026-11-22');
+    expect(due.dates).toEqual(['2026-11-01', '2026-11-08', '2026-11-15', '2026-11-22']);
+    expect(due.lastApplied).toBe('2026-11-22');
+  });
+
+  it('учтённый платёж не дублируется', () => {
+    const due = duePayments(makeSub(), '2026-11-20', '2026-11-10');
+    expect(due.dates).toEqual([]);
+    expect(due.lastApplied).toBe('2026-11-10');
+  });
+
+  it('догоняет месяцы и считает следующий период', () => {
+    const due = duePayments(makeSub({ firstPaymentDate: '2026-09-10' }), '2026-11-20');
+    expect(due.dates).toEqual(['2026-09-10', '2026-10-10', '2026-11-10']);
+    expect(due.lastApplied).toBe('2026-11-10');
+    expect(duePayments(makeSub(), '2026-11-20', due.lastApplied ?? undefined).dates).toEqual([]);
+  });
+
+  it('ограничивает длинный хвост последними 36 периодами', () => {
+    const due = duePayments(
+      makeSub({ firstPaymentDate: '2020-01-10' }),
+      '2026-11-10',
+      undefined,
+      36,
+    );
+    expect(due.dates).toHaveLength(36);
+    expect(due.dates[due.dates.length - 1]).toBe('2026-11-10');
+  });
+
+  it('пауза не создаёт платежей', () => {
+    expect(duePayments(makeSub({ active: false }), '2026-11-20')).toEqual({
+      dates: [],
+      lastApplied: null,
+    });
   });
 });
