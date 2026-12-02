@@ -315,6 +315,8 @@ export function sanitizeDebts(raw: unknown, accountIds: Set<string>): Debt[] {
       person: d.person.trim(),
       amount: d.amount,
       currency: typeof d.currency === 'string' && d.currency ? d.currency : 'KZT',
+      date:
+        typeof d.date === 'string' && ISO_DATE.test(d.date) ? d.date : undefined,
       dueDate:
         typeof d.dueDate === 'string' && ISO_DATE.test(d.dueDate) ? d.dueDate : undefined,
       note: typeof d.note === 'string' ? d.note : '',

@@ -131,6 +131,11 @@ interface AppContextValue {
       reflect: boolean;
     },
   ) => boolean;
+  updateDebtPayment: (
+    debtId: string,
+    paymentId: string,
+    patch: Partial<Omit<DebtPayment, 'id' | 'createdAt'>>,
+  ) => void;
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
   addWorkDay: (input: Omit<WorkDay, 'id' | 'createdAt'>) => string;
   updateWorkDay: (id: string, patch: Partial<Omit<WorkDay, 'id'>>) => void;
@@ -927,6 +932,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [reportError],
   );
 
+  const updateDebtPayment = useCallback(
+    (
+      debtId: string,
+      paymentId: string,
+      patch: Partial<Omit<DebtPayment, 'id' | 'createdAt'>>,
+    ) => {
+      const safePatch =
+        typeof patch.amount === 'number'
+          ? { ...patch, amount: roundMoney(patch.amount) }
+          : patch;
+      setData((prev) => ({
+        ...prev,
+        debts: prev.debts.map((debt) =>
+          debt.id === debtId
+            ? {
+                ...debt,
+                payments: debt.payments.map((payment) =>
+                  payment.id === paymentId ? { ...payment, ...safePatch } : payment,
+                ),
+              }
+            : debt,
+        ),
+      }));
+    },
+    [],
+  );
+
   const deleteDebtPayment = useCallback((debtId: string, paymentId: string) => {
     const debt = dataRef.current.debts.find((d) => d.id === debtId);
     const payment = debt?.payments.find((p) => p.id === paymentId);
@@ -1082,6 +1114,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteDebt,
       addDebtPayment,
       deleteDebtPayment,
+      updateDebtPayment,
       addWorkDay,
       updateWorkDay,
       deleteWorkDay,
@@ -1124,6 +1157,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteDebt,
       addDebtPayment,
       deleteDebtPayment,
+      updateDebtPayment,
       addWorkDay,
       updateWorkDay,
       deleteWorkDay,
@@ -1175,6 +1209,7 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteDebt,
     addDebtPayment,
     deleteDebtPayment,
+    updateDebtPayment,
     addWorkDay,
     updateWorkDay,
     deleteWorkDay,
@@ -1213,6 +1248,7 @@ export function useAppActions(): Omit<AppContextValue, 'data' | 'ready' | 'backe
     deleteDebt,
     addDebtPayment,
     deleteDebtPayment,
+    updateDebtPayment,
     addWorkDay,
     updateWorkDay,
     deleteWorkDay,

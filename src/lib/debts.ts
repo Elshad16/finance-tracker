@@ -163,3 +163,15 @@ export function openDebts(
     return aDue < bDue ? -1 : 1;
   });
 }
+
+export type DebtAmountValidation = 'ok' | 'notPositive' | 'belowPaid';
+
+/**
+ * Сумму долга можно менять вверх («дали ещё»), но нельзя опустить ниже
+ * уже выплаченного: иначе остаток станет отрицательным и итоги поедут.
+ */
+export function validateDebtAmount(debt: Debt, amount: number): DebtAmountValidation {
+  if (!Number.isFinite(amount) || amount <= 0) return 'notPositive';
+  if (amount + 0.005 < debtPaidAmount(debt)) return 'belowPaid';
+  return 'ok';
+}

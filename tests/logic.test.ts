@@ -60,6 +60,7 @@ import {
   ensureDebtCategories,
   openDebts,
   removePayment,
+  validateDebtAmount,
   validatePayment,
 } from '../src/lib/debts';
 import {
@@ -801,6 +802,69 @@ describe('долги', () => {
     expect(debtIsClosed(closed)).toBe(true);
     expect(debtsSummary([closed], rates, 'KZT', '2026-11-02').owedToMeBase).toBe(0);
     expect(openDebts([closed], 'owedToMe', '2026-11-02')).toHaveLength(0);
+  });
+
+  it('сумму долга нельзя опустить ниже уже выплаченного', () => {
+    const paid: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 35000, date: '2026-11-01', note: '', createdAt: 1 },
+      ],
+    };
+    expect(validateDebtAmount(paid, 50000)).toBe('ok');
+    expect(validateDebtAmount(paid, 35000)).toBe('ok');
+    expect(validateDebtAmount(paid, 34000)).toBe('belowPaid');
+    expect(validateDebtAmount(paid, 0)).toBe('notPositive');
+  });
+
+  it('увеличение долга («дали ещё») пересчитывает остаток', () => {
+    const paid: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 30000, date: '2026-11-01', note: '', createdAt: 1 },
+      ],
+    };
+    const increased: Debt = { ...paid, amount: 80000 };
+    expect(validateDebtAmount(paid, 80000)).toBe('ok');
+    expect(debtRemaining(increased)).toBe(50000);
+    expect(debtIsClosed(increased)).toBe(false);
+  });
+
+  it('правка выплаты пересчитывает остаток', () => {
+    const debt: Debt = {
+      ...baseDebt,
+      payments: [
+        { id: 'p1', amount: 20000, date: '2026-11-01', note: '', createdAt: 1 },
+        { id: 'p2', amount: 5000, date: '2026-11-05', note: '', createdAt: 2 },
+      ],
+    };
+    expect(debtRemaining(debt)).toBe(25000);
+    const edited: Debt = {
+      ...debt,
+      payments: debt.payments.map((payment) =>
+        payment.id === 'p1' ? { ...payment, amount: 10000 } : payment,
+      ),
+    };
+    expect(debtRemaining(edited)).toBe(35000);
+    expect(debtsSummary([edited], rates, 'KZT', '2026-11-05').owedToMeBase).toBe(35000);
+  });
+
+  it('две валюты: итоги в базовой валюте', () => {
+    const usdOwed: Debt = {
+      ...baseDebt,
+      id: 'usd',
+      currency: 'USD',
+      amount: 100,
+    };
+    const kztIOwe: Debt = {
+      ...baseDebt,
+      id: 'kzt',
+      direction: 'iOwe',
+      amount: 50000,
+    };
+    const summary = debtsSummary([usdOwed, kztIOwe], rates, 'KZT', '2026-11-01');
+    expect(summary.owedToMeBase).toBe(50000);
+    expect(summary.iOweBase).toBe(50000);
   });
 });
 

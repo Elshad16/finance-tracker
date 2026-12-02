@@ -22,7 +22,10 @@ import {
   debtPaidAmount,
   debtRemaining,
   debtsSummary,
+  debtCategoryFor,
+  debtTransactionType,
   openDebts,
+  validateDebtAmount,
   validatePayment,
 } from '../lib/debts';
 import { formatDateShort, todayISO } from '../lib/date';
@@ -30,11 +33,21 @@ import { formatMoney, parseAmountInput } from '../lib/money';
 import { cancelDebtReminder, scheduleDebtReminder } from '../lib/notifications';
 import { useApp } from '../store/AppContext';
 import { colors, radius, spacing } from '../theme';
-import type { Account, Debt, DebtDirection } from '../types';
+import type { Account, Debt, DebtDirection, DebtPayment } from '../types';
 
 export function DebtsScreen({ onClose }: { onClose: () => void }) {
-  const { data, addDebt, updateDebt, deleteDebt, addDebtPayment, deleteDebtPayment } =
-    useApp();
+  const {
+    data,
+    addDebt,
+    updateDebt,
+    deleteDebt,
+    addDebtPayment,
+    updateDebtPayment,
+    deleteDebtPayment,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+  } = useApp();
   const { t } = useT();
   const insets = useSafeAreaInsets();
 
@@ -52,6 +65,7 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Debt | null>(null);
   const [paymentFor, setPaymentFor] = useState<Debt | null>(null);
+  const [paymentEditing, setPaymentEditing] = useState<DebtPayment | null>(null);
   const [historyOpen, setHistoryOpen] = useState<string | null>(null);
 
   const list = useMemo(() => openDebts(data.debts, direction), [data.debts, direction]);
@@ -96,6 +110,11 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
     reflectAccountId: string | null,
     remind: boolean,
   ) => {
+    if (editing && validateDebtAmount(editing, payload.amount) === 'belowPaid') {
+      Alert.alert(t('debts.title'), t('debts.amountBelowPaid'));
+      return;
+    }
+
     let id: string;
     if (editing) {
       updateDebt(editing.id, payload);
@@ -121,6 +140,59 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
     }
 
     setEditorOpen(false);
+  };
+
+  const savePayment = (
+    debt: Debt,
+    payment: DebtPayment | null,
+    input: {
+      amount: number;
+      date: string;
+      note: string;
+      accountId?: string;
+      reflect: boolean;
+    },
+  ): boolean => {
+    if (!payment) {
+      const saved = addDebtPayment(debt.id, input);
+      if (!saved) {
+        Alert.alert(t('debts.paymentTitle'), t('debts.paymentExceeds'));
+      }
+      return saved;
+    }
+
+    const type = debtTransactionType(debt.direction, 'payment');
+    const currency = data.settings.currencies.find((c) => c.code === debt.currency);
+    const accountId =
+      input.accountId ?? payment.accountId ?? data.accounts[0]?.id ?? 'main';
+    const buildTx = () => ({
+      type,
+      amount: input.amount,
+      currency: debt.currency,
+      rate: currency && currency.rate > 0 ? currency.rate : 1,
+      categoryId: debtCategoryFor(type),
+      accountId,
+      date: input.date,
+      note: debt.person,
+    });
+
+    let txId = payment.transactionId;
+    if (input.reflect) {
+      if (txId) updateTransaction(txId, buildTx());
+      else txId = addTransaction(buildTx());
+    } else if (txId) {
+      deleteTransaction(txId);
+      txId = undefined;
+    }
+
+    updateDebtPayment(debt.id, payment.id, {
+      amount: input.amount,
+      date: input.date,
+      note: input.note,
+      accountId: input.reflect ? accountId : undefined,
+      transactionId: txId,
+    });
+    return true;
   };
 
   return (
@@ -249,7 +321,10 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
 
                 <View style={styles.cardActions}>
                   <Pressable
-                    onPress={() => setPaymentFor(debt)}
+                    onPress={() => {
+                      setPaymentEditing(null);
+                      setPaymentFor(debt);
+                    }}
                     style={({ pressed }) => [styles.payButton, pressed && { opacity: 0.7 }]}
                   >
                     <Text style={styles.payButtonText}>{t('debts.addPayment')}</Text>
@@ -278,7 +353,10 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
                         <Pressable
                           key={payment.id}
                           onLongPress={() => askDeletePayment(debt, payment.id)}
-                          onPress={() => askDeletePayment(debt, payment.id)}
+                          onPress={() => {
+                            setPaymentEditing(payment);
+                            setPaymentFor(debt);
+                          }}
                           style={({ pressed }) => [
                             styles.paymentRow,
                             pressed && { opacity: 0.7 },
@@ -294,7 +372,7 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
                               {payment.accountId ? ' · 💳' : ''}
                             </Text>
                           </View>
-                          <Text style={styles.paymentDelete}>{t('common.delete')}</Text>
+                          <Text style={styles.paymentDelete}>{t('common.edit')}</Text>
                         </Pressable>
                       ))}
                   </View>
@@ -319,17 +397,19 @@ export function DebtsScreen({ onClose }: { onClose: () => void }) {
       <PaymentModal
         visible={paymentFor !== null}
         debt={paymentFor}
+        payment={paymentEditing}
         accounts={data.accounts.filter((a) => !a.archived)}
         currencyOf={currencyOf}
-        onClose={() => setPaymentFor(null)}
+        onClose={() => {
+          setPaymentFor(null);
+          setPaymentEditing(null);
+        }}
         onSave={(input) => {
           if (!paymentFor) return;
-          const saved = addDebtPayment(paymentFor.id, input);
-          if (!saved) {
-            Alert.alert(t('debts.paymentTitle'), t('debts.paymentExceeds'));
-            return;
-          }
+          const saved = savePayment(paymentFor, paymentEditing, input);
+          if (!saved) return;
           setPaymentFor(null);
+          setPaymentEditing(null);
         }}
       />
     </View>
@@ -366,6 +446,8 @@ function DebtEditor({
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(baseCurrency);
   const [dueDate, setDueDate] = useState('');
+  const [issueDate, setIssueDate] = useState(todayISO());
+  const [issueCalendarOpen, setIssueCalendarOpen] = useState(false);
   const [note, setNote] = useState('');
   const [reflect, setReflect] = useState(false);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? 'main');
@@ -379,6 +461,7 @@ function DebtEditor({
     setAmount(debt ? String(debt.amount).replace('.', ',') : '');
     setCurrency(debt?.currency ?? baseCurrency);
     setDueDate(debt?.dueDate ?? '');
+    setIssueDate(debt?.date ?? todayISO());
     setNote(debt?.note ?? '');
     setReflect(false);
     setAccountId(accounts[0]?.id ?? 'main');
@@ -457,6 +540,11 @@ function DebtEditor({
                 </Pressable>
               ))}
             </View>
+
+            <Text style={styles.label}>{t('debts.dateIssue')}</Text>
+            <Pressable onPress={() => setIssueCalendarOpen(true)} style={styles.dateButton}>
+              <Text style={styles.dateText}>{formatDateShort(issueDate)}</Text>
+            </Pressable>
 
             <Text style={styles.label}>{t('debts.dueDate')}</Text>
             <Pressable onPress={() => setCalendarOpen(true)} style={styles.dateButton}>
@@ -553,6 +641,7 @@ function DebtEditor({
                     person: person.trim(),
                     amount: parsedAmount,
                     currency,
+                    date: issueDate,
                     dueDate: dueDate || undefined,
                     note: note.trim(),
                   },
@@ -584,6 +673,19 @@ function DebtEditor({
             }}
           />
         ) : null}
+
+        {issueCalendarOpen ? (
+          <CalendarModal
+            inline
+            visible
+            value={issueDate}
+            onClose={() => setIssueCalendarOpen(false)}
+            onSelect={(iso) => {
+              setIssueDate(iso);
+              setIssueCalendarOpen(false);
+            }}
+          />
+        ) : null}
       </Pressable>
     </Modal>
   );
@@ -592,6 +694,7 @@ function DebtEditor({
 function PaymentModal({
   visible,
   debt,
+  payment,
   accounts,
   currencyOf,
   onClose,
@@ -599,6 +702,7 @@ function PaymentModal({
 }: {
   visible: boolean;
   debt: Debt | null;
+  payment: DebtPayment | null;
   accounts: Account[];
   currencyOf: (code: string) => { code: string; symbol: string };
   onClose: () => void;
@@ -621,19 +725,28 @@ function PaymentModal({
 
   React.useEffect(() => {
     if (!visible || !debt) return;
-    const remaining = debtRemaining(debt);
-    setAmount(remaining > 0 ? String(remaining).replace('.', ',') : '');
-    setNote('');
-    setDate(todayISO());
-    setReflect(false);
-    setAccountId(accounts[0]?.id ?? 'main');
+    const initial = payment ? payment.amount : debtRemaining(debt);
+    setAmount(initial > 0 ? String(initial).replace('.', ',') : '');
+    setNote(payment?.note ?? '');
+    setDate(payment?.date ?? todayISO());
+    setReflect(!!payment?.accountId);
+    setAccountId(payment?.accountId ?? accounts[0]?.id ?? 'main');
     setCalendarOpen(false);
-  }, [visible, debt, accounts]);
+  }, [visible, debt, payment, accounts]);
 
   const parsed = parseAmountInput(amount);
-  const validation = debt ? validatePayment(debt, parsed) : 'notPositive';
-  const canSave = validation === 'ok';
   const remaining = debt ? debtRemaining(debt) : 0;
+  const limit = payment ? remaining + payment.amount : remaining;
+  const validation = debt
+    ? payment
+      ? parsed > 0 && parsed <= limit + 0.005
+        ? 'ok'
+        : parsed > limit + 0.005
+          ? 'exceeds'
+          : 'notPositive'
+      : validatePayment(debt, parsed)
+    : 'notPositive';
+  const canSave = validation === 'ok';
 
   return (
     <Modal
@@ -646,7 +759,9 @@ function PaymentModal({
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <View style={styles.handle} />
-          <Text style={styles.sheetTitle}>{t('debts.paymentTitle')}</Text>
+          <Text style={styles.sheetTitle}>
+            {payment ? t('debts.paymentEditTitle') : t('debts.paymentTitle')}
+          </Text>
           {debt ? (
             <Text style={styles.sheetSubtitle} numberOfLines={1}>
               {debt.person} · {t('debts.remaining')}:{' '}
@@ -674,12 +789,7 @@ function PaymentModal({
             ) : null}
 
             <Text style={styles.label}>{t('debts.date')}</Text>
-            <Pressable
-              onPress={() => {
-                setCalendarOpen((v) => !v);
-              }}
-              style={styles.dateButton}
-            >
+            <Pressable onPress={() => setCalendarOpen(true)} style={styles.dateButton}>
               <Text style={styles.dateText}>{formatDateShort(date)}</Text>
             </Pressable>
 
@@ -770,6 +880,7 @@ function PaymentModal({
     </Modal>
   );
 }
+
 
 const styles = themedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
