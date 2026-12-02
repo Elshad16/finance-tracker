@@ -1,5 +1,5 @@
 import { themedStyles } from '../theme';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -22,7 +22,13 @@ import {
   readableTextColor,
 } from '../lib/accent';
 import { exportBackup, pickBackupFile } from '../lib/backup';
-import { cancelReminders, scheduleDailyReminder } from '../lib/notifications';
+import {
+  getNotificationDiagnostics,
+  openSystemSettings,
+  requestNotificationPermission,
+  sendTestNotification,
+  type NotificationDiagnostics,
+} from '../lib/notifications';
 import { baseCurrencyOf } from '../lib/selectors';
 import { useApp } from '../store/AppContext';
 import { useTheme } from '../theme/ThemeContext';
@@ -102,6 +108,8 @@ export function SettingsScreen({
   const { mode, setMode, accent } = useTheme();
   const { t, p } = useT();
   const [showTime, setShowTime] = useState(false);
+  const [showDigestTime, setShowDigestTime] = useState(false);
+  const [diag, setDiag] = useState<NotificationDiagnostics | null>(null);
   const [busy, setBusy] = useState(false);
   const [hexInput, setHexInput] = useState(data.settings.accentColor ?? '');
   const hexValid = hexInput.trim().length === 0 || isValidHex(hexInput);
@@ -117,37 +125,64 @@ export function SettingsScreen({
   };
   const base = baseCurrencyOf(data.settings);
   const { reminder } = data.settings;
+  const digest = data.settings.digest ?? { enabled: false, hour: 21, minute: 0 };
+
+  const refreshDiagnostics = async () => {
+    setDiag(await getNotificationDiagnostics());
+  };
+
+  useEffect(() => {
+    refreshDiagnostics();
+  }, [reminder.enabled, digest.enabled]);
+
+  const ensurePermission = async (): Promise<boolean> => {
+    const granted = await requestNotificationPermission();
+    if (!granted) {
+      Alert.alert(t('settings.noPermissionTitle'), t('settings.noPermissionText'));
+      await refreshDiagnostics();
+      return false;
+    }
+    return true;
+  };
 
   const toggleReminder = async (enabled: boolean) => {
     if (!enabled) {
-      await cancelReminders();
       updateSettings({ reminder: { ...reminder, enabled: false } });
+      await refreshDiagnostics();
       return;
     }
-    try {
-      const result = await scheduleDailyReminder(reminder.hour, reminder.minute);
-      if (result.ok) {
-        updateSettings({ reminder: { ...reminder, enabled: true } });
-        return;
-      }
-      if (result.reason === 'permission') {
-        Alert.alert(t('settings.noPermissionTitle'), t('settings.noPermissionText'));
-        return;
-      }
-      // Expo Go на Android не умеет системные уведомления — включаем
-      // напоминание внутри приложения, чтобы функция не выглядела сломанной.
-      updateSettings({ reminder: { ...reminder, enabled: true } });
-      Alert.alert(t('settings.unsupportedTitle'), t('settings.unsupportedText'));
-    } catch (err) {
-      Alert.alert(t('settings.enableFailed'), String(err));
-    }
+    if (!(await ensurePermission())) return;
+    updateSettings({ reminder: { ...reminder, enabled: true } });
+    await refreshDiagnostics();
   };
 
-  const changeTime = async (hour: number, minute: number) => {
+  const changeTime = (hour: number, minute: number) => {
     updateSettings({ reminder: { ...reminder, hour, minute } });
-    if (reminder.enabled) {
-      await scheduleDailyReminder(hour, minute);
+  };
+
+  const toggleDigest = async (enabled: boolean) => {
+    if (!enabled) {
+      updateSettings({ digest: { ...digest, enabled: false } });
+      await refreshDiagnostics();
+      return;
     }
+    if (!(await ensurePermission())) return;
+    updateSettings({ digest: { ...digest, enabled: true } });
+    await refreshDiagnostics();
+  };
+
+  const changeDigestTime = (hour: number, minute: number) => {
+    updateSettings({ digest: { ...digest, hour, minute } });
+  };
+
+  const testNotification = async () => {
+    const result = await sendTestNotification();
+    if (!result.ok) {
+      Alert.alert(t('settings.noPermissionTitle'), t('settings.noPermissionText'));
+      await refreshDiagnostics();
+      return;
+    }
+    Alert.alert(t('settings.notifTestSentTitle'), t('settings.notifTestSentText'));
   };
 
   const doExport = async () => {
@@ -299,6 +334,61 @@ export function SettingsScreen({
             ).padStart(2, '0')}`}
             onPress={() => setShowTime(true)}
           />
+          <Divider />
+          <Row
+            icon="🌙"
+            label={t('settings.digestToggle')}
+            right={
+              <Switch
+                value={digest.enabled}
+                onValueChange={toggleDigest}
+                trackColor={{ false: colors.surfaceHi, true: `${colors.primary}AA` }}
+                thumbColor={digest.enabled ? colors.primaryHi : colors.textMuted}
+              />
+            }
+          />
+          <Divider />
+          <Row
+            icon="🕘"
+            label={t('settings.digestTime')}
+            value={`${String(digest.hour).padStart(2, '0')}:${String(
+              digest.minute,
+            ).padStart(2, '0')}`}
+            onPress={() => setShowDigestTime(true)}
+          />
+          <Divider />
+          <Row
+            icon="📊"
+            label={t('settings.notifStatus')}
+            value={
+              diag
+                ? diag.permission === 'granted'
+                  ? t('settings.notifStatusGranted')
+                  : diag.permission === 'denied'
+                    ? t('settings.notifStatusDenied')
+                    : t('settings.notifStatusUnknown')
+                : '—'
+            }
+          />
+          <Divider />
+          <Row
+            icon="🗓"
+            label={t('settings.notifScheduled')}
+            value={String(diag?.scheduled ?? 0)}
+          />
+          <Divider />
+          <Row icon="🚀" label={t('settings.notifTest')} onPress={testNotification} />
+          {diag?.permission === 'denied' ? (
+            <>
+              <Divider />
+              <Row
+                icon="⚙️"
+                label={t('settings.notifOpenSettings')}
+                onPress={openSystemSettings}
+              />
+            </>
+          ) : null}
+          <Text style={styles.notifHint}>{t('settings.notifHint')}</Text>
         </Card>
 
         <SectionTitle>{t('settings.appearanceTitle')}</SectionTitle>
@@ -452,6 +542,13 @@ export function SettingsScreen({
         onClose={() => setShowTime(false)}
         onChange={changeTime}
       />
+      <TimePickerModal
+        visible={showDigestTime}
+        hour={digest.hour}
+        minute={digest.minute}
+        onClose={() => setShowDigestTime(false)}
+        onChange={changeDigestTime}
+      />
     </View>
   );
 }
@@ -469,6 +566,13 @@ const styles = themedStyles((colors) => ({
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
+  },
+  notifHint: {
+    color: colors.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   card: {
     paddingVertical: 0,
