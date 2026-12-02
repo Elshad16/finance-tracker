@@ -8,6 +8,9 @@ import { t } from '../i18n';
 import { formatDateShort } from '../lib/date';
 import { formatMoney } from '../lib/money';
 import type { Category, Settings, Transaction } from '../types';
+import { withAlpha } from '../lib/accent';
+import { normalizeIcon } from '../lib/icons';
+import { Icon } from './Icon';
 import { colors, radius, spacing } from '../theme';
 
 export function CategoryAvatar({
@@ -17,18 +20,24 @@ export function CategoryAvatar({
   category?: Category;
   size?: number;
 }) {
+  const tint = category?.color ?? colors.primary;
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: radius.pill,
-        backgroundColor: colors.surfaceAlt,
+        backgroundColor: withAlpha(tint, 0.14),
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontSize: size * 0.42 }}>{category?.icon ?? '🏷️'}</Text>
+      <Icon
+        name={normalizeIcon(category?.icon)}
+        size={Math.round(size * 0.5)}
+        color={tint}
+        strokeWidth={1.75}
+      />
     </View>
   );
 }

@@ -8,6 +8,7 @@ export interface Category {
   name: string;
   /** Ключ перевода для стандартных категорий; у пользовательских отсутствует. */
   nameKey?: string;
+  /** Ключ линейной иконки из набора; у старых данных может быть эмодзи. */
   icon: string;
   color: string;
   type: TxType;
@@ -80,6 +81,9 @@ export interface Transaction {
 export interface Account {
   id: string;
   name: string;
+  /** Ключ линейной иконки (card, cash…). */
+  icon?: string;
+  /** Эмодзи оставлен для совместимости со старыми бэкапами. */
   emoji: string;
   color: string;
   currency: string;
@@ -115,6 +119,7 @@ export interface GoalContribution {
 export interface Goal {
   id: string;
   name: string;
+  icon?: string;
   emoji: string;
   color: string;
   targetAmount: number;

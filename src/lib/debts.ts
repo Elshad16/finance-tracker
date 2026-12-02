@@ -16,7 +16,7 @@ export function ensureDebtCategories(categories: Category[]): Category[] {
       id: DEBT_EXPENSE_CATEGORY_ID,
       name: 'Долги',
       nameKey: 'categories.debt',
-      icon: '🤝',
+      icon: 'handshake',
       color: DEBT_CATEGORY_COLOR,
       type: 'expense',
     });
@@ -26,7 +26,7 @@ export function ensureDebtCategories(categories: Category[]): Category[] {
       id: DEBT_INCOME_CATEGORY_ID,
       name: 'Долги',
       nameKey: 'categories.debt',
-      icon: '🤝',
+      icon: 'handshake',
       color: DEBT_CATEGORY_COLOR,
       type: 'income',
     });

@@ -1,3 +1,4 @@
+import { iconForAccount, iconForCategoryId } from './icons';
 import type { AppData, Account, Category, CurrencyDef } from '../types';
 import { categoryPalette } from '../theme/tokens';
 
@@ -80,7 +81,7 @@ export function defaultCategories(): Category[] {
     id: `exp_${id}`,
     name,
     nameKey: `categories.${id}`,
-    icon,
+    icon: iconForCategoryId(`exp_${id}`, icon),
     color: categoryPalette[i % categoryPalette.length],
     type: 'expense',
   }));
@@ -88,7 +89,7 @@ export function defaultCategories(): Category[] {
     id: `inc_${id}`,
     name,
     nameKey: `categories.${id}`,
-    icon,
+    icon: iconForCategoryId(`inc_${id}`, icon),
     color: categoryPalette[(i + 4) % categoryPalette.length],
     type: 'income',
   }));
@@ -101,6 +102,7 @@ export function defaultAccounts(currency: string): Account[] {
     {
       id: 'main',
       name: 'Основной',
+      icon: iconForAccount('main'),
       emoji: '💳',
       color: '#4F46E5',
       currency,
@@ -110,6 +112,7 @@ export function defaultAccounts(currency: string): Account[] {
     {
       id: 'cash',
       name: 'Наличные',
+      icon: iconForAccount('cash'),
       emoji: '💵',
       color: '#10B981',
       currency,

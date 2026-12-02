@@ -156,7 +156,7 @@ export function ensureWorkCategory(categories: Category[]): Category[] {
       id: WORK_INCOME_CATEGORY_ID,
       name: 'Подработка',
       nameKey: 'categories.work',
-      icon: '💼',
+      icon: 'briefcase',
       color: '#0EA5E9',
       type: 'income',
     },

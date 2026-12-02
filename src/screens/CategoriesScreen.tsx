@@ -13,6 +13,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryAvatar } from '../components/TxRow';
+import { Icon, type IconName } from '../components/Icon';
+import { CATEGORY_ICONS, normalizeIcon } from '../lib/icons';
+import { withAlpha } from '../lib/accent';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
@@ -167,7 +170,7 @@ function CategoryEditor({
   onDelete?: () => void;
 }) {
   const [name, setName] = useState('');
-  const [icon, setIcon] = useState(EMOJIS[0]);
+  const [icon, setIcon] = useState<IconName>(CATEGORY_ICONS[0]);
   const [color, setColor] = useState(categoryPalette[0]);
   const { t } = useT();
   const insets = useSafeAreaInsets();
@@ -175,7 +178,7 @@ function CategoryEditor({
   React.useEffect(() => {
     if (!visible) return;
     setName(categoryName(category));
-    setIcon(category?.icon ?? EMOJIS[0]);
+    setIcon(normalizeIcon(category?.icon, undefined, CATEGORY_ICONS[0]));
     setColor(category?.color ?? categoryPalette[0]);
   }, [visible, category]);
 
@@ -212,13 +215,16 @@ function CategoryEditor({
           <Text style={styles.label}>{t('categoriesScreen.icon')}</Text>
           <ScrollView style={{ maxHeight: 132 }} showsVerticalScrollIndicator={false}>
             <View style={styles.emojiGrid}>
-              {EMOJIS.map((e) => (
+              {CATEGORY_ICONS.map((name) => (
                 <Pressable
-                  key={e}
-                  onPress={() => setIcon(e)}
-                  style={[styles.emojiCell, e === icon && styles.emojiActive]}
+                  key={name}
+                  onPress={() => setIcon(name)}
+                  style={[
+                    styles.emojiCell,
+                    name === icon && [styles.emojiActive, { borderColor: color }],
+                  ]}
                 >
-                  <Text style={styles.emoji}>{e}</Text>
+                  <Icon name={name} size={22} color={color} strokeWidth={1.75} />
                 </Pressable>
               ))}
             </View>

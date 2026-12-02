@@ -1,5 +1,10 @@
 import { normalizeHex } from '../lib/accent';
 import { ensureDebtCategories } from '../lib/debts';
+import {
+  iconForAccount,
+  iconForCategoryId,
+  normalizeIcon,
+} from '../lib/icons';
 import { defaultAccounts, makeInitialData } from '../lib/defaults';
 import type {
   AppData,
@@ -38,7 +43,11 @@ export function sanitizeCategories(raw: unknown, fallback: Category[]): Category
       typeof (c as Category).id === 'string' &&
       typeof (c as Category).name === 'string',
   );
-  return list.length > 0 ? list : fallback;
+  if (list.length === 0) return fallback;
+  return list.map((category) => ({
+    ...category,
+    icon: iconForCategoryId(category.id, category.icon),
+  }));
 }
 
 export function sanitizeSettings(raw: unknown, fallback: Settings): Settings {
@@ -99,7 +108,11 @@ export function sanitizeAccounts(raw: unknown, currency: string): Account[] {
       typeof (a as Account).name === 'string' &&
       typeof (a as Account).currency === 'string',
   );
-  return list.length > 0 ? list : defaultAccounts(currency);
+  if (list.length === 0) return defaultAccounts(currency);
+  return list.map((account) => ({
+    ...account,
+    icon: iconForAccount(account.id, account.icon ?? account.emoji),
+  }));
 }
 
 export function sanitizeTransfers(raw: unknown, accountIds: Set<string>): Transfer[] {
@@ -154,6 +167,7 @@ export function sanitizeGoals(raw: unknown, accountIds: Set<string>): Goal[] {
     goals.push({
       id: g.id,
       name: g.name.trim(),
+      icon: normalizeIcon(g.icon, g.emoji, 'target'),
       emoji: typeof g.emoji === 'string' && g.emoji ? g.emoji : '🎯',
       color: typeof g.color === 'string' && normalizeHex(g.color) ? (normalizeHex(g.color) as string) : '#4F46E5',
       targetAmount: g.targetAmount,
@@ -188,7 +202,7 @@ export function sanitizeSubscriptions(
     result.push({
       id: s.id,
       name: s.name.trim(),
-      icon: typeof s.icon === 'string' && s.icon ? s.icon : '📦',
+      icon: normalizeIcon(s.icon, s.icon, 'package'),
       amount: s.amount,
       currency: typeof s.currency === 'string' && s.currency ? s.currency : 'KZT',
       period: s.period,
