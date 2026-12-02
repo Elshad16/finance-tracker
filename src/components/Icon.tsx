@@ -7,6 +7,7 @@ export type IconName =
   | 'home'
   | 'list'
   | 'chart'
+  | 'calc'
   | 'settings'
   | 'plus'
   | 'minus'
@@ -41,6 +42,14 @@ const ICONS: Record<IconName, IconDef> = {
   },
   chart: {
     paths: ['M4.5 20V11M9.8 20V4.5M15.1 20v-6M20.4 20H3.5'],
+  },
+  calc: {
+    paths: [
+      'M6.5 3.5h11a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z',
+      'M7.5 7.5h9',
+      'M8.5 12h1M12 12h1M15.5 12h1',
+      'M8.5 16h1M12 16h1M15.5 16h1',
+    ],
   },
   settings: {
     paths: ['M4 7h16M4 12h16M4 17h16'],

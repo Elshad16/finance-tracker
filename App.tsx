@@ -1,10 +1,12 @@
 import { themedStyles } from './src/theme';
 import { BlurView } from 'expo-blur';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
+  BackHandler,
   Easing,
   Platform,
   Pressable,
@@ -27,9 +29,11 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
+import { CalculatorScreen } from './src/screens/CalculatorScreen';
 import { Icon, type IconName } from './src/components/Icon';
 import { I18nProvider, useT } from './src/i18n';
 import { withAlpha } from './src/lib/accent';
+import { EXIT_HINT_MS, buildBackLayers, resolveBack } from './src/lib/back';
 import { currentMonthKey } from './src/lib/date';
 import { AppProvider, useApp } from './src/store/AppContext';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
@@ -39,6 +43,7 @@ import { colors, radius, spacing } from './src/theme';
 const TABS: Array<{ key: TabKey; icon: IconName }> = [
   { key: 'home', icon: 'home' },
   { key: 'transactions', icon: 'list' },
+  { key: 'calc', icon: 'calc' },
   { key: 'stats', icon: 'chart' },
   { key: 'settings', icon: 'settings' },
 ];
@@ -58,6 +63,68 @@ function Shell() {
   >(null);
 
   const [accountFilter, setAccountFilter] = useState<string>('all');
+  const [sheetDirty, setSheetDirty] = useState(false);
+  const [backHint, setBackHint] = useState<string | null>(null);
+  const [exitArmed, setExitArmed] = useState(false);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const layers = useMemo(() => buildBackLayers(overlay, !!sheet), [overlay, sheet]);
+  const dirtyLayers = useMemo(() => (sheetDirty ? ['sheet'] : []), [sheetDirty]);
+
+  const closeLayer = useCallback(
+    (layer: string) => {
+      if (layer === 'sheet') {
+        setSheet(null);
+        setSheetDirty(false);
+        return;
+      }
+      if (layer.startsWith('overlay:')) setOverlay(null);
+    },
+    [],
+  );
+
+  // Кнопка/жест «Назад» на Android: слои → вкладка → двойное нажатие для выхода.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const action = resolveBack({ layers, tab, exitArmed, dirtyLayers });
+      switch (action.type) {
+        case 'closeLayer':
+          closeLayer(action.layer);
+          return true;
+        case 'confirmDiscard':
+          Alert.alert(t('common.discardTitle'), t('common.discardText'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            {
+              text: t('common.discard'),
+              style: 'destructive',
+              onPress: () => closeLayer(action.layer),
+            },
+          ]);
+          return true;
+        case 'switchTab':
+          setTab(action.tab);
+          return true;
+        case 'confirmExit':
+          setBackHint(t('app.pressBackAgain'));
+          setExitArmed(true);
+          if (exitTimer.current) clearTimeout(exitTimer.current);
+          exitTimer.current = setTimeout(() => {
+            setExitArmed(false);
+            setBackHint(null);
+          }, EXIT_HINT_MS);
+          return true;
+        case 'exit':
+          BackHandler.exitApp();
+          return true;
+        default:
+          return false;
+      }
+    });
+    return () => {
+      sub.remove();
+      if (exitTimer.current) clearTimeout(exitTimer.current);
+    };
+  }, [layers, tab, exitArmed, dirtyLayers, closeLayer, t]);
 
   useEffect(() => {
     if (
@@ -83,6 +150,12 @@ function Shell() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
+
+      {backHint ? (
+        <View style={styles.notice}>
+          <Text style={styles.noticeText}>{backHint}</Text>
+        </View>
+      ) : null}
 
       {notice ? (
         <Pressable onPress={dismissNotice} style={styles.notice}>
@@ -113,6 +186,9 @@ function Shell() {
             accountFilter={accountFilter}
             onChangeAccountFilter={setAccountFilter}
           />
+        ) : null}
+        {tab === 'calc' ? (
+          <CalculatorScreen />
         ) : null}
         {tab === 'stats' ? (
           <StatsScreen monthKey={monthKey} onChangeMonth={setMonthKey} />
@@ -148,7 +224,11 @@ function Shell() {
         visible={!!sheet}
         initial={sheet?.initial ?? null}
         defaultType={sheet?.type ?? 'expense'}
-        onClose={() => setSheet(null)}
+        onClose={() => {
+          setSheet(null);
+          setSheetDirty(false);
+        }}
+        onDirtyChange={setSheetDirty}
       />
 
       {overlay === 'categories' ? (
@@ -269,7 +349,9 @@ function TabButton({
         style={[styles.tabLabel, active && styles.tabLabelActive]}
         numberOfLines={1}
         ellipsizeMode="tail"
-        maxFontSizeMultiplier={1.2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        maxFontSizeMultiplier={1.15}
       >
         {label}
       </Text>

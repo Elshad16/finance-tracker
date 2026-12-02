@@ -17,12 +17,13 @@ import {
   debtTransactionType,
   validatePayment,
 } from '../lib/debts';
-import { todayISO } from '../lib/date';
+import { currentMonthKey, todayISO } from '../lib/date';
 import { makeInitialData } from '../lib/defaults';
 import { makeId } from '../lib/id';
 import { roundMoney } from '../lib/money';
 import { isRatesStale, mergeRates, fetchRates } from '../lib/rates';
 import { applyRecurring } from '../lib/recurring';
+import { getLanguage, pluralIndex, t } from '../i18n';
 import { useTheme } from '../theme/ThemeContext';
 import type {
   Account,
@@ -124,6 +125,17 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+/** Сообщение «добавлено N пропущенных операций» с правильной формой числа. */
+function catchUpMessage(count: number): string {
+  const keys = [
+    'recurring.catchUpOne',
+    'recurring.catchUpFew',
+    'recurring.catchUpMany',
+  ] as const;
+  const index = Math.min(pluralIndex(getLanguage(), count), 2);
+  return t(keys[index], { count });
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { setAccent } = useTheme();
   const [data, setData] = useState<AppData>(() => makeInitialData());
@@ -206,6 +218,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let settings = sanitizeSettings(parseJson(settingsRaw), base.settings);
       let budgets = sanitizeBudgets(parseJson(budgetsRaw));
       let recurring = sanitizeRecurring(parseJson(recurringRaw));
+      // Старым правилам без known-месяца создания не даём догонять историю:
+      // считаем, что они созданы сейчас (иначе появились бы десятки фейковых операций).
+      recurring = recurring.map((rule) =>
+        rule.createdMonth || rule.lastAppliedMonth
+          ? rule
+          : { ...rule, createdMonth: currentMonthKey() },
+      );
       const accounts = sanitizeAccounts(parseJson(accountsRaw), settings.baseCurrency);
       const accountIds = new Set(accounts.map((a) => a.id));
       txs = txs.map((tx) =>
@@ -237,7 +256,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Повторяющиеся операции за текущий месяц.
+      // Повторяющиеся операции: догоняем все пропущенные месяцы.
       const applied = applyRecurring(recurring);
       if (applied.created.length > 0) {
         recurring = applied.rules;
@@ -246,6 +265,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         txs = [...applied.created, ...txs];
         await repo.setKv(KV.recurring, JSON.stringify(recurring));
+        setNotice(catchUpMessage(applied.created.length));
       }
 
       if (!alive) return;
@@ -443,7 +463,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addRecurring = useCallback(
     (input: Omit<RecurringRule, 'id' | 'lastAppliedMonth'>) => {
-      const rule: RecurringRule = { ...input, id: makeId(), lastAppliedMonth: null };
+      const rule: RecurringRule = {
+        ...input,
+        id: makeId(),
+        lastAppliedMonth: null,
+        createdMonth: input.createdMonth ?? currentMonthKey(),
+      };
       setData((prev) => ({ ...prev, recurring: [rule, ...prev.recurring] }));
     },
     [],

@@ -70,7 +70,12 @@ import {
   totalBalanceInBase,
 } from '../src/lib/accounts';
 import {
+  addMonthsISO,
+  ceilMoney,
   goalMonthlyContribution,
+  goalPace,
+  goalPeriodAmount,
+  goalPlan,
   goalProgress,
   goalSavedAmount,
   goalsSummary,
@@ -279,6 +284,7 @@ describe('регулярные операции', () => {
     dayOfMonth: 5,
     enabled: true,
     lastAppliedMonth: null,
+    createdMonth: '2026-11',
   };
 
   it('создаёт операцию, когда день наступил', () => {
@@ -306,7 +312,10 @@ describe('регулярные операции', () => {
   });
 
   it('работает в коротком месяце', () => {
-    const result = applyRecurring([{ ...rule, dayOfMonth: 28 }], '2026-02-28');
+    const result = applyRecurring(
+      [{ ...rule, dayOfMonth: 28, createdMonth: '2026-02' }],
+      '2026-02-28',
+    );
     expect(result.created).toHaveLength(1);
     expect(result.created[0].date).toBe('2026-02-28');
   });
@@ -791,6 +800,141 @@ describe('долги', () => {
     expect(debtIsClosed(closed)).toBe(true);
     expect(debtsSummary([closed], rates, 'KZT', '2026-11-02').owedToMeBase).toBe(0);
     expect(openDebts([closed], 'owedToMe', '2026-11-02')).toHaveLength(0);
+  });
+});
+
+describe('цели: темп и обратный расчёт', () => {
+  const today = '2026-11-01';
+
+  const makeGoal = (overrides: Partial<Goal> = {}): Goal => ({
+    id: 'g1',
+    name: 'Ноутбук',
+    emoji: '💻',
+    color: '#4F46E5',
+    targetAmount: 1000,
+    currency: 'KZT',
+    deadline: '2026-12-01',
+    contributions: [],
+    ...overrides,
+  });
+
+  const withSaved = (saved: number, overrides: Partial<Goal> = {}): Goal =>
+    makeGoal({
+      contributions:
+        saved > 0
+          ? [{ id: 'c1', amount: saved, date: '2026-10-01', note: '' }]
+          : [],
+      ...overrides,
+    });
+
+  it('считает темп для дня, недели и месяца при дедлайне через месяц', () => {
+    const pace = goalPace(withSaved(100), today); // осталось 900, до срока 30 дней
+    expect(pace.remaining).toBe(900);
+    expect(pace.daysLeft).toBe(30);
+    expect(pace.weeksLeft).toBe(5);
+    expect(pace.monthsLeft).toBe(1);
+    expect(pace.perDay).toBe(30);
+    expect(pace.perWeek).toBe(180);
+    expect(pace.perMonth).toBe(900);
+    expect(goalPeriodAmount(pace, 'day')).toBe(30);
+    expect(goalPeriodAmount(pace, 'week')).toBe(180);
+    expect(goalPeriodAmount(pace, 'month')).toBe(900);
+  });
+
+  it('округляет ВВЕРХ до копейки и не показывает ноль', () => {
+    const pace = goalPace(
+      makeGoal({ targetAmount: 901, deadline: '2026-11-07' }),
+      today,
+    );
+    expect(pace.perDay).toBe(150.17); // 901 / 6 = 150.1666…
+    const tiny = goalPace(
+      withSaved(0.99, { targetAmount: 1, deadline: '2027-11-01' }),
+      today,
+    );
+    expect(tiny.remaining).toBe(0.01);
+    expect(tiny.perDay).toBe(0.01); // не 0, пока цель не достигнута
+    expect(ceilMoney(0.001)).toBe(0.01);
+  });
+
+  it('дедлайн сегодня: всё оставшееся за один период', () => {
+    const pace = goalPace(makeGoal({ deadline: today }), today);
+    expect(pace.deadlinePast).toBe(false);
+    expect(pace.daysLeft).toBe(1);
+    expect(pace.perDay).toBe(1000);
+  });
+
+  it('дедлайн в прошлом: срок прошёл, темп = оставшаяся сумма', () => {
+    const pace = goalPace(makeGoal({ deadline: '2026-10-01' }), today);
+    expect(pace.deadlinePast).toBe(true);
+    expect(pace.perDay).toBe(1000);
+    expect(pace.perWeek).toBe(1000);
+  });
+
+  it('дедлайн через год: 12 месяцев', () => {
+    const pace = goalPace(
+      makeGoal({ targetAmount: 120000, deadline: '2027-11-01' }),
+      today,
+    );
+    expect(pace.daysLeft).toBe(365);
+    expect(pace.monthsLeft).toBe(12);
+    expect(pace.perMonth).toBe(10000);
+  });
+
+  it('неполный месяц считается целым', () => {
+    const pace = goalPace(
+      makeGoal({ targetAmount: 100000, deadline: '2026-12-15' }),
+      today,
+    );
+    expect(pace.monthsLeft).toBe(2); // 1 полный месяц + хвост
+    expect(pace.perMonth).toBe(50000);
+  });
+
+  it('цель без дедлайна: темп не считается', () => {
+    const pace = goalPace(makeGoal({ deadline: undefined }), today);
+    expect(pace.remaining).toBe(1000);
+    expect(pace.perDay).toBeNull();
+    expect(pace.perWeek).toBeNull();
+    expect(pace.perMonth).toBeNull();
+  });
+
+  it('достигнутая цель: остаток 0', () => {
+    const pace = goalPace(withSaved(1500), today);
+    expect(pace.remaining).toBe(0);
+    expect(pace.perDay).toBe(0);
+  });
+
+  it('обратный расчёт в месяцах: успевает или не хватает', () => {
+    const goal = withSaved(100);
+    const slow = goalPlan(goal, 'month', 300, today);
+    expect(slow.reachDate).toBe('2027-02-01');
+    expect(slow.fitsDeadline).toBe(false);
+    expect(slow.shortfall).toBe(600);
+    const fast = goalPlan(goal, 'month', 900, today);
+    expect(fast.reachDate).toBe('2026-12-01');
+    expect(fast.fitsDeadline).toBe(true);
+    expect(fast.shortfall).toBe(0);
+  });
+
+  it('обратный расчёт в неделях и днях', () => {
+    const goal = withSaved(100);
+    const weekly = goalPlan(goal, 'week', 100, today);
+    expect(weekly.daysToGoal).toBe(63);
+    expect(weekly.reachDate).toBe('2027-01-03');
+    const daily = goalPlan(goal, 'day', 300, today);
+    expect(daily.reachDate).toBe('2026-11-04');
+    expect(daily.daysToGoal).toBe(3);
+  });
+
+  it('обратный расчёт без дедлайна: дата есть, сравнения нет', () => {
+    const plan = goalPlan(withSaved(100, { deadline: undefined }), 'day', 300, today);
+    expect(plan.reachDate).toBe('2026-11-04');
+    expect(plan.fitsDeadline).toBeNull();
+    expect(plan.shortfall).toBe(0);
+  });
+
+  it('addMonthsISO ужимает день в коротких месяцах', () => {
+    expect(addMonthsISO('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonthsISO('2028-01-31', 1)).toBe('2028-02-29');
   });
 });
 

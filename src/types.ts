@@ -162,11 +162,15 @@ export interface RecurringRule {
   rate: number;
   categoryId: string;
   note: string;
+  /** Счёт, на который записываются созданные операции; по умолчанию — 'main'. */
+  accountId?: string;
   /** День месяца, когда создаётся операция (1–28). */
   dayOfMonth: number;
   enabled: boolean;
   /** Месяц (YYYY-MM), за который операция уже создана. */
   lastAppliedMonth: string | null;
+  /** Месяц создания правила (YYYY-MM); раньше него операции не создаются. */
+  createdMonth?: string;
 }
 
-export type TabKey = 'home' | 'transactions' | 'stats' | 'settings';
+export type TabKey = 'home' | 'transactions' | 'calc' | 'stats' | 'settings';

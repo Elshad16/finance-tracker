@@ -2,6 +2,7 @@ import { themedStyles } from '../theme';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -23,6 +24,7 @@ import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { Button, Segmented } from '../components/ui';
 import { formatDayHeader, todayISO } from '../lib/date';
+import { evaluateExpression, formatCalcResult } from '../lib/calc';
 import { formatNumber, parseAmountInput } from '../lib/money';
 import { currencyByCode } from '../lib/selectors';
 import { useApp } from '../store/AppContext';
@@ -34,11 +36,13 @@ export function AddTransactionSheet({
   initial,
   defaultType,
   onClose,
+  onDirtyChange,
 }: {
   visible: boolean;
   initial?: Transaction | null;
   defaultType: TxType;
   onClose: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { data, addTransaction, updateTransaction, deleteTransaction } = useApp();
   const { t } = useT();
@@ -53,6 +57,30 @@ export function AddTransactionSheet({
   const [note, setNote] = useState('');
   const [showCurrency, setShowCurrency] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
+
+  // Системная кнопка «Назад»: сначала закрываем пикер/календарь внутри формы.
+  useEffect(() => {
+    if (!showCurrency && !showCalendar) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showCalendar) {
+        setShowCalendar(false);
+        return true;
+      }
+      if (showCurrency) {
+        setShowCurrency(false);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [showCurrency, showCalendar]);
+
+  // Несохранённый ввод: App спрашивает подтверждение перед закрытием формы.
+  useEffect(() => {
+    onDirtyChange?.(
+      visible && (amountStr.trim().length > 0 || note.trim().length > 0),
+    );
+  }, [visible, amountStr, note, onDirtyChange]);
   const [noteFocused, setNoteFocused] = useState(false);
 
   const categories = useMemo(
@@ -97,11 +125,37 @@ export function AddTransactionSheet({
   }, [categories, categoryId]);
 
   const currency = currencyByCode(data.settings, currencyCode);
-  const amount = parseAmountInput(amountStr);
+  const OPERATORS = ['+', '−', '×', '÷', '(', ')'];
+  const isExpression = /[+\-−×÷*/()%]/.test(amountStr);
+  const expressionResult = isExpression ? evaluateExpression(amountStr) : null;
+  const amount = expressionResult?.ok
+    ? expressionResult.value
+    : parseAmountInput(amountStr);
   const inBase = amount * (currency.rate > 0 ? currency.rate : 1);
   const showConversion = currency.code !== data.settings.baseCurrency && amount > 0;
 
   const pressKey = (key: string) => {
+    if (OPERATORS.includes(key)) {
+      if (amountStr.length >= 24) return;
+      setAmountStr(amountStr + key);
+      return;
+    }
+    if (key === ',' && isExpression) {
+      const lastNumber = amountStr.split(/[+\-−×÷*/()%]/).pop() ?? '';
+      if (lastNumber.includes(',')) return;
+      if (amountStr.length === 0 || /[+\-−×÷*/()%]$/.test(amountStr)) {
+        setAmountStr(`${amountStr}0,`);
+        return;
+      }
+      setAmountStr(`${amountStr},`);
+      return;
+    }
+    if (key === ',' && amountStr.includes(',')) return;
+    if (isExpression) {
+      if (amountStr.length >= 24) return;
+      setAmountStr(amountStr + key);
+      return;
+    }
     if (key === ',') {
       if (amountStr.includes(',')) return;
       setAmountStr(amountStr.length === 0 ? '0,' : `${amountStr},`);
@@ -114,6 +168,12 @@ export function AddTransactionSheet({
   };
 
   const backspace = () => setAmountStr((prev) => prev.slice(0, -1));
+
+  const equals = () => {
+    const result = evaluateExpression(amountStr);
+    if (!result.ok) return;
+    setAmountStr(formatCalcResult(result.value).replace('.', ','));
+  };
 
   const save = () => {
     if (!(amount > 0) || !categoryId) return;
@@ -152,6 +212,9 @@ export function AddTransactionSheet({
 
   const displayAmount = (() => {
     if (amountStr.length === 0) return '0';
+    if (isExpression) {
+      return amountStr.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
+    }
     const [int, dec] = amountStr.split(',');
     const grouped = formatNumber(Number(int || '0'), 0);
     return dec !== undefined ? `${grouped},${dec}` : grouped;
@@ -309,6 +372,28 @@ export function AddTransactionSheet({
         >
           {noteFocused ? null : (
             <>
+              <View style={styles.opRow}>
+                {['+', '−', '×', '÷', '(', ')', '='].map((op) => (
+                  <Pressable
+                    key={op}
+                    onPress={() => (op === '=' ? equals() : pressKey(op))}
+                    style={({ pressed }) => [
+                      styles.opKey,
+                      op === '=' && styles.opKeyEquals,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.opKeyText,
+                        op === '=' && styles.opKeyTextEquals,
+                      ]}
+                    >
+                      {op}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
               <Keypad onKey={pressKey} onBackspace={backspace} />
               <Button
                 title={initial ? t('add.saveChanges') : t('add.submit')}
@@ -357,6 +442,22 @@ const styles = themedStyles((colors) => ({
   delete: { color: colors.expense, fontSize: 15, textAlign: 'right' },
   headerTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg },
+  opRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  opKey: {
+    flex: 1,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  opKeyEquals: { backgroundColor: colors.primarySoft },
+  opKeyText: { color: colors.primaryHi, fontSize: 20, fontWeight: '600' },
+  opKeyTextEquals: { fontWeight: '700' },
   amountBlock: { alignItems: 'center', marginTop: spacing.lg },
   amount: {
     fontSize: 48,

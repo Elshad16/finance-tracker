@@ -18,7 +18,15 @@ import { useT } from '../i18n';
 import { withAlpha } from '../lib/accent';
 import { convertCurrency, ratesFromCurrencies } from '../lib/accounts';
 import { formatDateShort, todayISO } from '../lib/date';
-import { goalProgress, goalsSummary, type GoalProgress } from '../lib/goals';
+import {
+  goalPace,
+  goalPeriodAmount,
+  goalPlan,
+  goalProgress,
+  goalsSummary,
+  type GoalProgress,
+  type PacePeriod,
+} from '../lib/goals';
 import { formatMoney, formatNumber, parseAmountInput } from '../lib/money';
 import { baseCurrencyOf, currencyByCode } from '../lib/selectors';
 import { useApp } from '../store/AppContext';
@@ -28,6 +36,19 @@ import type { Account, CurrencyDef, Goal } from '../types';
 const GOAL_EMOJIS = ['🎯', '💻', '🚗', '🏠', '✈️', '📱', '🎓', '💍', '🏖️', '🛡️', '💎', '🏦'];
 
 type ContributionMode = 'deposit' | 'withdraw';
+
+/** Слово периода для фраз темпа: «в неделю», «Аптасына», «weekly». */
+const PERIOD_WORD_KEY: Record<PacePeriod, string> = {
+  day: 'goals.perDay',
+  week: 'goals.perWeek',
+  month: 'goals.perMonth',
+};
+
+/**
+ * Выбранный период темпа переживает закрытие экрана в пределах сессии
+ * (на экран его переносит useState; в AsyncStorage не пишем).
+ */
+let sessionPacePeriod: PacePeriod = 'month';
 
 export function GoalsScreen({ onClose }: { onClose: () => void }) {
   const {
@@ -59,6 +80,13 @@ export function GoalsScreen({ onClose }: { onClose: () => void }) {
     goal: Goal;
     mode: ContributionMode;
   } | null>(null);
+  const [pacePeriod, setPacePeriod] = useState<PacePeriod>(sessionPacePeriod);
+
+  const selectPacePeriod = (key: string) => {
+    const next = key as PacePeriod;
+    sessionPacePeriod = next;
+    setPacePeriod(next);
+  };
 
   const detailProgress = useMemo(
     () => items.find((item) => item.goal.id === detailGoalId) ?? null,
@@ -105,6 +133,7 @@ export function GoalsScreen({ onClose }: { onClose: () => void }) {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {items.length > 0 ? (
           <View style={styles.summaryCard}>
@@ -139,6 +168,21 @@ export function GoalsScreen({ onClose }: { onClose: () => void }) {
           </View>
         ) : null}
 
+        {summary.activeCount > 0 ? (
+          <View style={styles.paceControl}>
+            <Text style={styles.paceControlLabel}>{t('goals.paceLabel')}</Text>
+            <Segmented
+              value={pacePeriod}
+              onChange={selectPacePeriod}
+              options={[
+                { key: 'day', label: t('goals.periodDay') },
+                { key: 'week', label: t('goals.periodWeek') },
+                { key: 'month', label: t('goals.periodMonth') },
+              ]}
+            />
+          </View>
+        ) : null}
+
         {items.length === 0 ? (
           <EmptyState
             icon="🎯"
@@ -153,6 +197,7 @@ export function GoalsScreen({ onClose }: { onClose: () => void }) {
                 key={item.goal.id}
                 item={item}
                 currency={currency}
+                pacePeriod={pacePeriod}
                 onOpenDetail={() => setDetailGoalId(item.goal.id)}
                 onDeposit={() => setContribState({ goal: item.goal, mode: 'deposit' })}
                 onWithdraw={() => setContribState({ goal: item.goal, mode: 'withdraw' })}
@@ -221,20 +266,28 @@ export function GoalsScreen({ onClose }: { onClose: () => void }) {
 function GoalCard({
   item,
   currency,
+  pacePeriod,
   onOpenDetail,
   onDeposit,
   onWithdraw,
 }: {
   item: GoalProgress;
   currency: CurrencyDef;
+  pacePeriod: PacePeriod;
   onOpenDetail: () => void;
   onDeposit: () => void;
   onWithdraw: () => void;
 }) {
   const { t } = useT();
-  const { goal, saved, remaining, progress, reached, overdue, monthlyAmount } = item;
+  const { goal, saved, remaining, progress, reached, overdue } = item;
+  const [calcInput, setCalcInput] = useState('');
   const barColor = reached ? colors.income : goal.color;
   const pct = reached ? 100 : Math.round(progress * 100);
+
+  const periodWord = t(PERIOD_WORD_KEY[pacePeriod]);
+  const pace = goalPace(goal);
+  const periodAmount = goalPeriodAmount(pace, pacePeriod);
+  const plan = goalPlan(goal, pacePeriod, parseAmountInput(calcInput));
 
   return (
     <Pressable
@@ -300,10 +353,66 @@ function GoalCard({
         ) : null}
       </View>
 
-      {!reached && monthlyAmount !== null && monthlyAmount > 0 ? (
-        <Text style={[styles.monthlyText, overdue && { color: colors.expense }]}>
-          {t('goals.monthly', { amount: formatMoney(monthlyAmount, currency) })}
-        </Text>
+      {!reached ? (
+        goal.deadline ? (
+          <View style={styles.paceBlock}>
+            <Text style={styles.paceTitle} numberOfLines={2}>
+              {t('goals.paceTitle', {
+                amount: formatMoney(periodAmount ?? 0, currency),
+                period: periodWord,
+              })}
+            </Text>
+            <Text style={styles.paceMinor}>
+              {t('goals.paceMinor', {
+                day: formatMoney(pace.perDay ?? 0, currency),
+                week: formatMoney(pace.perWeek ?? 0, currency),
+                month: formatMoney(pace.perMonth ?? 0, currency),
+              })}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.paceBlock}>
+            <Text style={styles.paceMinor}>{t('goals.noDeadlinePace')}</Text>
+          </View>
+        )
+      ) : null}
+
+      {!reached ? (
+        <Pressable onPress={(e) => e.stopPropagation()} style={styles.calcBlock}>
+          <Text style={styles.calcLabel}>{t('goals.ifSave', { period: periodWord })}</Text>
+          <View style={styles.calcRow}>
+            <TextInput
+              value={calcInput}
+              onChangeText={setCalcInput}
+              keyboardType="decimal-pad"
+              placeholder={t('goals.amount')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.calcInput}
+            />
+            <Text style={styles.calcCurrency}>{currency.symbol}</Text>
+          </View>
+          {plan.reachDate ? (
+            <>
+              <Text style={styles.calcReach}>
+                {t('goals.reachOn', { date: formatDateShort(plan.reachDate) })}
+              </Text>
+              {plan.fitsDeadline !== null ? (
+                <Text
+                  style={[
+                    styles.calcStatus,
+                    { color: plan.fitsDeadline ? colors.income : colors.expense },
+                  ]}
+                >
+                  {plan.fitsDeadline
+                    ? t('goals.fits')
+                    : t('goals.shortfall', { amount: formatMoney(plan.shortfall, currency) })}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={styles.calcHint}>{t('goals.goalCalcHint')}</Text>
+          )}
+        </Pressable>
       ) : null}
 
       <View style={styles.cardActions}>
@@ -901,6 +1010,14 @@ const styles = themedStyles((colors) => ({
     backgroundColor: '#7EE2B8',
   },
   summarySub: { color: colors.cardMuted, fontSize: 12, marginTop: 8 },
+  paceControl: { marginBottom: spacing.lg },
+  paceControlLabel: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: spacing.sm,
+    paddingHorizontal: 2,
+  },
   goalCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -949,7 +1066,43 @@ const styles = themedStyles((colors) => ({
   },
   savedText: { color: colors.textDim, fontSize: 13, fontWeight: '600', flexShrink: 1 },
   remainingText: { color: colors.textMuted, fontSize: 12 },
-  monthlyText: { color: colors.primaryHi, fontSize: 12, fontWeight: '600', marginTop: 4 },
+  paceBlock: { marginTop: spacing.md },
+  paceTitle: {
+    color: colors.text,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    lineHeight: 25,
+  },
+  paceMinor: { color: colors.textMuted, fontSize: 12, marginTop: 4, lineHeight: 17 },
+  calcBlock: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSoft,
+  },
+  calcLabel: { color: colors.textMuted, fontSize: 12 },
+  calcRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  calcInput: {
+    flex: 1,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.text,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+    fontSize: 15,
+  },
+  calcCurrency: { color: colors.textDim, fontSize: 14, fontWeight: '600' },
+  calcReach: { color: colors.textDim, fontSize: 13, fontWeight: '600', marginTop: spacing.sm },
+  calcStatus: { fontSize: 13, fontWeight: '700', marginTop: 2 },
+  calcHint: { color: colors.textMuted, fontSize: 12, marginTop: spacing.sm },
   cardActions: {
     flexDirection: 'row',
     gap: spacing.sm,
