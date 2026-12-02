@@ -2,7 +2,7 @@
   "expo": {
     "name": "Финансы",
     "slug": "finance-tracker",
-    "version": "1.28.0",
+    "version": "1.28.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "finance",
@@ -15,11 +15,12 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.eperi.finance"
+      "bundleIdentifier": "com.eperi.finance",
+      "infoPlist": {}
     },
     "android": {
       "package": "com.eperi.finance",
-      "versionCode": 33,
+      "versionCode": 34,
       "adaptiveIcon": {
         "backgroundColor": "#0B1120",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -37,6 +38,12 @@
       "expo-sharing",
       "expo-sqlite",
       "expo-localization"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ea62764c-40e7-415b-a6ed-50bd4ef3733f"
+      }
+    },
+    "owner": "eonsinys"
   }
 }
