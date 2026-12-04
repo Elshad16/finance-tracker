@@ -247,7 +247,7 @@ function RecurringEditor({
                   ]}
                 >
                   <Text style={styles.chipText}>
-                    {cat.icon} {categoryName(cat)}
+                    {categoryName(cat)}
                   </Text>
                 </Pressable>
               ))}

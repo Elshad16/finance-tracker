@@ -120,4 +120,32 @@ describe('Приложение «Финансы»', () => {
     await fireEvent.press(view.getByText('Назад'));
     expect(await view.findByText('Ближайшая цель: Отпуск', {}, FIND)).toBeTruthy();
   });
+
+  it('прячет фильтры операций за кнопкой и показывает активные фильтры', async () => {
+    const view = await render(<App />);
+    await view.findByText('Мои финансы', {}, FIND);
+    await fireEvent.press(view.getByTestId('tab-transactions'));
+    expect(await view.findByText('Сводка за месяц', {}, FIND)).toBeTruthy();
+
+    // По умолчанию панель скрыта: её содержимого нет на экране.
+    expect(view.queryByText('Тип')).toBeNull();
+    expect(view.queryByText('Сбросить фильтры')).toBeNull();
+
+    // Открываем панель фильтров кнопкой-иконкой.
+    await fireEvent.press(view.getByLabelText('Фильтры'));
+    expect(await view.findByText('Тип', {}, FIND)).toBeTruthy();
+
+    // Выбираем фильтр «Весь период» — появляется индикация активных фильтров.
+    await fireEvent.press(view.getByText('Весь период'));
+    await waitFor(() => {
+      expect(view.getByText('Сбросить фильтры')).toBeTruthy();
+    });
+
+    // Закрываем панель: содержимое панели исчезает, строка активных фильтров остаётся.
+    await fireEvent.press(view.getByLabelText('Фильтры'));
+    await waitFor(() => {
+      expect(view.queryByText('Тип')).toBeNull();
+    });
+    expect(view.getByText('Весь период')).toBeTruthy();
+  });
 });

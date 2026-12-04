@@ -353,7 +353,7 @@ function SubscriptionEditor({
                   style={[styles.chip, c.id === categoryId && styles.chipActive]}
                 >
                   <Text style={[styles.chipText, c.id === categoryId && styles.chipTextActive]}>
-                    {c.icon} {c.name}
+                    {categoryName(c)}
                   </Text>
                 </Pressable>
               ))}

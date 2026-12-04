@@ -16,6 +16,7 @@ export type IconName =
   | 'target'
   | 'bell'
   | 'search'
+  | 'filter'
   | 'chevronLeft'
   | 'chevronRight'
   | 'calendar'
@@ -106,6 +107,7 @@ const ICONS: Record<IconName, IconDef> = {
     paths: ['M20.5 20.5 16 16'],
     circles: [{ cx: 10.5, cy: 10.5, r: 6.5 }],
   },
+  filter: { paths: ['M4 5.5h16l-6.3 7.3v5.4l-3.4-2v-3.4L4 5.5z'] },
   chevronLeft: { paths: ['M15 18.5 8.5 12 15 5.5'] },
   chevronRight: { paths: ['M9 5.5 15.5 12 9 18.5'] },
   calendar: {
