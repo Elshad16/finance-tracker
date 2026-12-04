@@ -1,6 +1,6 @@
 {
   "name": "finance-tracker",
-  "version": "1.28.1",
+  "version": "1.28.2",
   "private": true,
   "main": "index.ts",
   "scripts": {
