@@ -1,15 +1,10 @@
 import { themedStyles } from '../theme';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { Icon, type IconName } from '../components/Icon';
 import { useT } from '../i18n';
-import { categoryName } from '../i18n/labels';
-import { normalizeIcon } from '../lib/icons';
-import { MonthSwitcher } from '../components/MonthSwitcher';
-import { TxRow } from '../components/TxRow';
-import { EmptyState, Chip, SectionTitle } from '../components/ui';
 import {
   accountBalance,
   convertCurrency,
@@ -17,6 +12,14 @@ import {
   ratesFromCurrencies,
   totalBalanceInBase,
 } from '../lib/accounts';
+import { categoryName } from '../i18n/labels';
+import { normalizeIcon } from '../lib/icons';
+import { MonthSwitcher } from '../components/MonthSwitcher';
+import { TxRow } from '../components/TxRow';
+import { GlassPanel } from '../components/GlassPanel';
+import { GradientCard } from '../components/GradientCard';
+import { EmptyState, Chip, SectionTitle } from '../components/ui';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { budgetProgress } from '../lib/budgets';
 import { currentMonthKey, formatDateShort, monthTitle, todayISO } from '../lib/date';
 import { debtsSummary } from '../lib/debts';
@@ -49,6 +52,7 @@ export function HomeScreen({
   onOpenDebts,
   onOpenSubscriptions,
   onOpenWork,
+  onOpenAccounts,
   accountFilter,
   onChangeAccountFilter,
 }: {
@@ -62,6 +66,7 @@ export function HomeScreen({
   onOpenDebts: () => void;
   onOpenSubscriptions: () => void;
   onOpenWork: () => void;
+  onOpenAccounts: () => void;
   accountFilter: string;
   onChangeAccountFilter: (accountId: string) => void;
 }) {
@@ -69,6 +74,8 @@ export function HomeScreen({
   const { t } = useT();
   const base = baseCurrencyOf(data.settings);
   const { width } = useWindowDimensions();
+  const cardWidth = Math.min(width - spacing.lg * 2, CONTENT_MAX_WIDTH);
+  const pagerRef = useRef<any>(null);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
 
   const displayCode = data.settings.displayCurrency ?? base.code;
@@ -83,11 +90,6 @@ export function HomeScreen({
     () => filterByAccount(data.transactions, accountFilter),
     [data.transactions, accountFilter],
   );
-  const monthTxs = useMemo(
-    () => filterByMonth(accountTxs, monthKey),
-    [accountTxs, monthKey],
-  );
-  const monthTotals = useMemo(() => totalsOf(monthTxs), [monthTxs]);
   const recent = useMemo(() => sortByDateDesc(accountTxs).slice(0, 6), [accountTxs]);
 
   const budgets = useMemo(
@@ -119,33 +121,82 @@ export function HomeScreen({
     [data.debts, rates, base.code],
   );
 
-  const balanceInBase = useMemo(() => {
-    if (accountFilter === 'all') {
-      return totalBalanceInBase(
-        data.accounts,
-        data.transactions,
-        data.transfers,
-        rates,
-        data.goals,
-      );
-    }
-    const account = data.accounts.find((a) => a.id === accountFilter);
-    if (!account) return 0;
-    return convertCurrency(
-      accountBalance(account, data.transactions, data.transfers, rates, data.goals),
-      account.currency,
-      base.code,
+  const walletPages = useMemo(() => {
+    const ratioOf = (income: number, expense: number) =>
+      income > 0 ? Math.min(expense / income, 1) : 0;
+
+    const allMonth = totalsOf(filterByMonth(data.transactions, monthKey));
+    const allBalance = totalBalanceInBase(
+      data.accounts,
+      data.transactions,
+      data.transfers,
       rates,
+      data.goals,
     );
+
+    const pages = [
+      {
+        id: 'all',
+        label: t('home.totalBalance'),
+        balance: allBalance,
+        income: allMonth.income,
+        expense: allMonth.expense,
+        ratio: ratioOf(allMonth.income, allMonth.expense),
+      },
+    ];
+
+    for (const account of data.accounts.filter((item) => !item.archived)) {
+      const accountTotals = totalsOf(
+        filterByMonth(filterByAccount(data.transactions, account.id), monthKey),
+      );
+      const balance = convertCurrency(
+        accountBalance(account, data.transactions, data.transfers, rates, data.goals),
+        account.currency,
+        base.code,
+        rates,
+      );
+      pages.push({
+        id: account.id,
+        label: account.name,
+        balance,
+        income: accountTotals.income,
+        expense: accountTotals.expense,
+        ratio: ratioOf(accountTotals.income, accountTotals.expense),
+      });
+    }
+    return pages;
   }, [
-    accountFilter,
     data.accounts,
     data.transactions,
     data.transfers,
     data.goals,
     rates,
     base.code,
+    monthKey,
+    t,
   ]);
+
+  const walletIndex = Math.max(
+    0,
+    walletPages.findIndex((page) => page.id === accountFilter),
+  );
+
+  const goToWalletPage = (index: number) => {
+    const page = walletPages[index];
+    if (!page) return;
+    pagerRef.current?.scrollTo({ x: index * cardWidth, animated: true });
+    if (page.id !== accountFilter) onChangeAccountFilter(page.id);
+  };
+
+  useEffect(() => {
+    const index = walletPages.findIndex((page) => page.id === accountFilter);
+    if (index >= 0) {
+      pagerRef.current?.scrollTo({ x: index * cardWidth, animated: false });
+    } else if (accountFilter !== 'all') {
+      onChangeAccountFilter('all');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountFilter, cardWidth, walletPages.length]);
 
   const todayExpenses = useMemo(
     () => data.transactions.filter((t) => t.type === 'expense' && t.date === todayISO()),
@@ -154,10 +205,6 @@ export function HomeScreen({
   const showReminder = data.settings.reminder.enabled && todayExpenses.length === 0;
 
   const isCurrent = monthKey === currentMonthKey();
-  const spentRatio =
-    monthTotals.income > 0
-      ? Math.min(monthTotals.expense / monthTotals.income, 1)
-      : 0;
 
   return (
     <View style={styles.root}>
@@ -212,67 +259,139 @@ export function HomeScreen({
             ))}
         </ScrollView>
 
-        <View style={styles.wallet}>
-          <View style={styles.walletTop}>
-            <Text style={styles.walletLabel} numberOfLines={1} ellipsizeMode="tail">
-              {accountFilter === 'all'
-                ? t('home.totalBalance')
-                : (data.accounts.find((account) => account.id === accountFilter)?.name ??
-                  t('accounts.allAccounts'))}
-            </Text>
-            <Pressable
-              onPress={() => setCurrencyPickerOpen(true)}
-              style={({ pressed }) => [styles.walletBadge, pressed && { opacity: 0.7 }]}
-            >
-              <Text style={styles.walletBadgeText}>{display.code}</Text>
-              <Icon name="chevronRight" size={12} color={colors.cardText} />
-            </Pressable>
-          </View>
-
-          <Text
-            style={[styles.walletValue, balanceInBase < 0 && styles.walletValueNegative]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
+        <View style={styles.walletWrap}>
+          <Svg
+            width={cardWidth * 1.15}
+            height={200}
+            style={[styles.glow, { left: -cardWidth * 0.075 }]}
+            pointerEvents="none"
           >
-            {inDisplay(balanceInBase)}
-          </Text>
+            <Defs>
+              <RadialGradient id="walletGlow" cx="50%" cy="50%" r="50%">
+                <Stop offset="0" stopColor={colors.primary} stopOpacity={0.35} />
+                <Stop offset="1" stopColor={colors.primary} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width={cardWidth * 1.15} height={200} fill="url(#walletGlow)" />
+          </Svg>
 
-          <View style={styles.walletStats}>
-            <View style={styles.walletStat}>
-              <Text style={styles.walletStatLabel}>{t('common.income')}</Text>
-              <Text style={[styles.walletStatValue, { color: '#7EE2B8' }]}>
-                +{inDisplay(monthTotals.income)}
-              </Text>
-            </View>
-            <View style={styles.walletDivider} />
-            <View style={styles.walletStat}>
-              <Text style={styles.walletStatLabel}>{t('common.expense')}</Text>
-              <Text style={[styles.walletStatValue, { color: '#FFA3A3' }]}>
-                −{inDisplay(monthTotals.expense)}
-              </Text>
-            </View>
-          </View>
+          <ScrollView
+            ref={pagerRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(event) => {
+              const index = Math.max(
+                0,
+                Math.min(
+                  walletPages.length - 1,
+                  Math.round(event.nativeEvent.contentOffset.x / cardWidth),
+                ),
+              );
+              const page = walletPages[index];
+              if (page && page.id !== accountFilter) onChangeAccountFilter(page.id);
+            }}
+            style={{ width: cardWidth }}
+          >
+            {walletPages.map((page) => (
+              <View key={page.id} style={{ width: cardWidth }}>
+                <Pressable
+                  onPress={onOpenAccounts}
+                  style={({ pressed }) => [styles.walletPress, pressed && { opacity: 0.97 }]}
+                >
+                  <GradientCard
+                    shadow={false}
+                    borderRadius={radius.xl}
+                    style={styles.walletOffset}
+                  />
+                  <GradientCard borderRadius={radius.xl}>
+                    <GlassPanel borderRadius={radius.xl} padding={spacing.xl}>
+                      <View style={styles.walletTop}>
+                        <Text style={styles.walletLabel} numberOfLines={1} ellipsizeMode="tail">
+                          {page.label}
+                        </Text>
+                        <Pressable
+                          onPress={() => setCurrencyPickerOpen(true)}
+                          style={({ pressed }) => [
+                            styles.walletBadge,
+                            pressed && { opacity: 0.7 },
+                          ]}
+                        >
+                          <Text style={styles.walletBadgeText}>{display.code}</Text>
+                          <Icon name="chevronRight" size={12} color="#FFFFFF" />
+                        </Pressable>
+                      </View>
 
-          <View style={styles.walletTrack}>
-            <View
-              style={[
-                styles.walletFill,
-                {
-                  width: `${Math.max(spentRatio * 100, 2)}%`,
-                  backgroundColor: spentRatio >= 1 ? colors.expense : '#7EE2B8',
-                },
-              ]}
-            />
-          </View>
-          <Text style={styles.walletHint}>
-            {monthTotals.income > 0
-              ? t('home.spentPercent', { percent: formatNumber(spentRatio * 100, 0) })
-              : t('home.addIncomeHint')}
-          </Text>
-          {display.code !== base.code ? (
-            <Text style={styles.walletHint}>
-              1 {display.code} = {formatNumber(displayRate, displayRate < 100 ? 2 : 0)} {base.code}
-            </Text>
+                      <Text
+                        style={[
+                          styles.walletValue,
+                          page.balance < 0 && styles.walletValueNegative,
+                        ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                      >
+                        {inDisplay(page.balance)}
+                      </Text>
+
+                      <View style={styles.walletStats}>
+                        <View style={styles.walletStat}>
+                          <Text style={styles.walletStatLabel}>{t('common.income')}</Text>
+                          <Text style={styles.walletStatValue}>
+                            +{inDisplay(page.income)}
+                          </Text>
+                        </View>
+                        <View style={styles.walletDivider} />
+                        <View style={styles.walletStat}>
+                          <Text style={styles.walletStatLabel}>{t('common.expense')}</Text>
+                          <Text style={styles.walletStatValue}>
+                            −{inDisplay(page.expense)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.walletTrack}>
+                        <View
+                          style={[
+                            styles.walletFill,
+                            { width: `${Math.max(page.ratio * 100, 2)}%` },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.walletHint} numberOfLines={1}>
+                        {page.income > 0
+                          ? t('home.spentPercent', {
+                              percent: formatNumber(page.ratio * 100, 0),
+                            })
+                          : t('home.addIncomeHint')}
+                      </Text>
+                      {display.code !== base.code ? (
+                        <Text style={styles.walletHint} numberOfLines={1}>
+                          1 {display.code} ={' '}
+                          {formatNumber(displayRate, displayRate < 100 ? 2 : 0)} {base.code}
+                        </Text>
+                      ) : null}
+                    </GlassPanel>
+                  </GradientCard>
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
+
+          {walletPages.length > 1 ? (
+            <View style={styles.dots}>
+              {walletPages.map((page, index) => (
+                <Pressable
+                  key={page.id}
+                  hitSlop={8}
+                  onPress={() => goToWalletPage(index)}
+                  accessibilityRole="button"
+                >
+                  <View
+                    style={[styles.dot, index === walletIndex && styles.dotActive]}
+                  />
+                </Pressable>
+              ))}
+            </View>
           ) : null}
         </View>
 
@@ -642,15 +761,24 @@ const styles = themedStyles((colors) => ({
   monthRow: { marginBottom: spacing.lg },
   accountScroll: { flexGrow: 0, marginTop: -spacing.sm, marginBottom: spacing.md },
   accountChips: { alignItems: 'center', gap: spacing.sm },
-  wallet: {
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    padding: spacing.xl,
-    shadowColor: colors.shadow,
-    shadowOpacity: 1,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+  walletWrap: {
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+    position: 'relative',
+  },
+  glow: {
+    position: 'absolute',
+    top: -26,
+  },
+  walletPress: { position: 'relative' },
+  walletOffset: {
+    position: 'absolute',
+    top: -10,
+    left: 12,
+    right: -10,
+    bottom: 8,
+    transform: [{ rotate: '-5deg' }],
+    opacity: 0.9,
   },
   walletTop: {
     flexDirection: 'row',
@@ -658,40 +786,58 @@ const styles = themedStyles((colors) => ({
     justifyContent: 'space-between',
     marginBottom: spacing.md,
   },
-  walletLabel: { color: colors.cardMuted, fontSize: 13 },
+  walletLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, flex: 1 },
   walletBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  walletBadgeText: { color: colors.cardText, fontSize: 11, fontWeight: '700' },
-  walletValue: {
-    color: colors.cardText,
-    fontSize: 38,
-    fontWeight: '800',
-    letterSpacing: -1.2,
-  },
-  walletValueNegative: { color: '#FFA3A3' },
-  walletStats: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xl },
-  walletStat: { flex: 1 },
-  walletStatLabel: { color: colors.cardMuted, fontSize: 11 },
-  walletStatValue: { fontSize: 15, fontWeight: '700', marginTop: 3 },
-  walletDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 30,
     backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  walletBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  walletValue: {
+    color: '#FFFFFF',
+    fontSize: 35,
+    fontWeight: '600',
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+  },
+  walletValueNegative: { color: '#FFB4B4' },
+  walletStats: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg },
+  walletStat: { flex: 1 },
+  walletStatLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 11 },
+  walletStatValue: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', marginTop: 3 },
+  walletDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: 'rgba(255,255,255,0.25)',
     marginHorizontal: spacing.md,
   },
   walletTrack: {
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    marginTop: spacing.lg,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    marginTop: spacing.md,
     overflow: 'hidden',
   },
-  walletFill: { height: 5, borderRadius: 3 },
-  walletHint: { color: colors.cardMuted, fontSize: 11, marginTop: 8 },
+  walletFill: { height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' },
+  walletHint: { color: 'rgba(255,255,255,0.7)', fontSize: 11, marginTop: 6 },
+  dots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: spacing.md,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.borderSoft,
+  },
+  dotActive: { backgroundColor: colors.primary, width: 16 },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   actionTile: {
     flex: 1,
@@ -734,10 +880,13 @@ const styles = themedStyles((colors) => ({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    shadowColor: colors.shadow,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 1,
+    shadowRadius: 14,
+    elevation: 3,
   },
   listHeader: {
     flexDirection: 'row',
