@@ -63,6 +63,8 @@ export const ru = {
     dynamics: 'Динамика за 6 месяцев',
     emptyTitle: 'Нет данных',
     emptyText: 'Добавьте операции, и здесь появится структура расходов и доходов.',
+    other: 'Другое',
+    maxShort: 'макс.',
     meta: '{{percent}}% · {{ops}}',
   },
   transactions: {

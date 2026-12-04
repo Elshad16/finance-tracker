@@ -1,12 +1,15 @@
 import { themedStyles } from '../theme';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { monthShortTitle } from '../lib/date';
 import { formatCompact } from '../lib/money';
+import { useT } from '../i18n';
+import { withAlpha } from '../lib/accent';
 import type { MonthPoint } from '../lib/selectors';
-import { colors, radius, spacing } from '../theme';
+import { colors, spacing } from '../theme';
 
+/** Столбчатый график за 6 месяцев: скруглённые столбцы цвета акцента, без сетки. */
 export function BarChart({
   points,
   height = 150,
@@ -16,37 +19,35 @@ export function BarChart({
   height?: number;
   showIncome?: boolean;
 }) {
-  const max = Math.max(
-    1,
-    ...points.map((p) => Math.max(p.income, p.expense)),
-  );
+  const { t } = useT();
+  const max = Math.max(1, ...points.map((point) => Math.max(point.income, point.expense)));
+  const available = height - 26;
+  const expenseColor = colors.primary;
+  const incomeColor = withAlpha(colors.primary, 0.35);
 
   return (
     <View>
       <View style={[styles.chart, { height }]}>
-        {points.map((p) => {
-          const incomeH = Math.max(2, (p.income / max) * (height - 26));
-          const expenseH = Math.max(2, (p.expense / max) * (height - 26));
+        {points.map((point) => {
+          const incomeH = Math.max(2, (point.income / max) * available);
+          const expenseH = Math.max(2, (point.expense / max) * available);
           return (
-            <View key={p.key} style={styles.col}>
+            <View key={point.key} style={styles.col}>
               <View style={styles.bars}>
                 {showIncome ? (
                   <View
                     style={[
                       styles.bar,
-                      { height: incomeH, backgroundColor: colors.income },
+                      { height: incomeH, backgroundColor: incomeColor },
                     ]}
                   />
                 ) : null}
                 <View
-                  style={[
-                    styles.bar,
-                    { height: expenseH, backgroundColor: colors.expense },
-                  ]}
+                  style={[styles.bar, { height: expenseH, backgroundColor: expenseColor }]}
                 />
               </View>
               <Text style={styles.colLabel} numberOfLines={1}>
-                {monthShortTitle(p.key)}
+                {monthShortTitle(point.key)}
               </Text>
             </View>
           );
@@ -54,14 +55,16 @@ export function BarChart({
       </View>
       <View style={styles.legend}>
         <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: colors.income }]} />
-          <Text style={styles.legendText}>Доходы</Text>
+          <View style={[styles.dot, { backgroundColor: incomeColor }]} />
+          <Text style={styles.legendText}>{t('common.income')}</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: colors.expense }]} />
-          <Text style={styles.legendText}>Расходы</Text>
+          <View style={[styles.dot, { backgroundColor: expenseColor }]} />
+          <Text style={styles.legendText}>{t('common.expense')}</Text>
         </View>
-        <Text style={styles.scale}>макс. {formatCompact(max)}</Text>
+        <Text style={styles.scale}>
+          {t('stats.maxShort')} {formatCompact(max)}
+        </Text>
       </View>
     </View>
   );
@@ -76,7 +79,7 @@ const styles = themedStyles((colors) => ({
   },
   col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, flex: 1 },
-  bar: { width: 9, borderRadius: radius.sm / 2, minHeight: 2 },
+  bar: { width: 10, borderRadius: 6, minHeight: 2 },
   colLabel: {
     color: colors.textMuted,
     fontSize: 10,
@@ -91,6 +94,6 @@ const styles = themedStyles((colors) => ({
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { color: colors.textDim, fontSize: 12 },
+  legendText: { color: colors.textMuted, fontSize: 11 },
   scale: { color: colors.textMuted, fontSize: 11, marginLeft: 'auto' },
 }));
