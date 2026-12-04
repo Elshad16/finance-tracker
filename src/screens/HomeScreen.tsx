@@ -10,6 +10,7 @@ import { normalizeIcon } from '../lib/icons';
 import { MonthSwitcher } from '../components/MonthSwitcher';
 import { TxRow } from '../components/TxRow';
 import { EmptyState, Chip, SectionTitle } from '../components/ui';
+import { FadeSwap } from '../components/FadeIn';
 import {
   accountBalance,
   convertCurrency,
@@ -229,14 +230,17 @@ export function HomeScreen({
             </Pressable>
           </View>
 
-          <Text
-            style={[styles.walletValue, balanceInBase < 0 && styles.walletValueNegative]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {inDisplay(balanceInBase)}
-          </Text>
+          <FadeSwap trigger={`${monthKey}|${accountFilter}|${display.code}`}>
+            <Text
+              style={[styles.walletValue, balanceInBase < 0 && styles.walletValueNegative]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {inDisplay(balanceInBase)}
+            </Text>
+          </FadeSwap>
 
+          <FadeSwap trigger={`${monthKey}|${accountFilter}|${display.code}`}>
           <View style={styles.walletStats}>
             <View style={styles.walletStat}>
               <Text style={styles.walletStatLabel}>{t('common.income')}</Text>
@@ -252,6 +256,7 @@ export function HomeScreen({
               </Text>
             </View>
           </View>
+          </FadeSwap>
 
           <View style={styles.walletTrack}>
             <View

@@ -18,6 +18,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { normalizeIcon } from '../lib/icons';
 import { Button, EmptyState, Segmented } from '../components/ui';
 import { useT } from '../i18n';
+import { categoryName } from '../i18n/labels';
 import { ratesFromCurrencies } from '../lib/accounts';
 import { formatDateShort, todayISO } from '../lib/date';
 import { formatMoney, parseAmountInput, roundMoney } from '../lib/money';
@@ -155,7 +156,7 @@ export function SubscriptionsScreen({ onClose }: { onClose: () => void }) {
                               : t('subscriptions.inDays', { days: left })
                           }`
                         : ''}
-                      {` · ${categoryOf(subscription.categoryId)?.name ?? ''}`}
+                      {` · ${categoryName(categoryOf(subscription.categoryId))}`}
                     </Text>
                   </View>
                   <View style={styles.amounts}>

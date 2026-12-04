@@ -33,6 +33,7 @@ import { StatsScreen } from './src/screens/StatsScreen';
 import { TransactionsScreen } from './src/screens/TransactionsScreen';
 import { CalculatorScreen } from './src/screens/CalculatorScreen';
 import { Icon, type IconName } from './src/components/Icon';
+import { FadeInView, FadeSwap } from './src/components/FadeIn';
 import { I18nProvider, useT } from './src/i18n';
 import { withAlpha } from './src/lib/accent';
 import { EXIT_HINT_MS, buildBackLayers, resolveBack } from './src/lib/back';
@@ -179,7 +180,9 @@ function Shell() {
         </Pressable>
       ) : null}
 
+      <FadeInView style={{ flex: 1 }} offset={0} duration={200}>
       <View style={{ flex: 1 }}>
+        <FadeSwap trigger={tab} style={{ flex: 1 }}>
         {tab === 'home' ? (
           <HomeScreen
             monthKey={monthKey}
@@ -224,6 +227,7 @@ function Shell() {
             onOpenWork={() => setOverlay('work')}
           />
         ) : null}
+        </FadeSwap>
       </View>
 
       <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -239,6 +243,7 @@ function Shell() {
           ))}
         </View>
       </View>
+      </FadeInView>
 
       <AddTransactionSheet
         visible={!!sheet}
@@ -258,47 +263,65 @@ function Shell() {
       */}
       {overlay === 'categories' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <CategoriesScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'currencies' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <CurrenciesScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'budgets' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <BudgetsScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'goals' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <GoalsScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'recurring' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <RecurringScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'work' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <WorkScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'subscriptions' ? (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <SubscriptionsScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'debts' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <DebtsScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
       {overlay === 'accounts' ? (
         <View style={[styles.overlay, { top: insets.top }]}>
+          <FadeInView style={{ flex: 1 }} offset={10}>
           <AccountsScreen onClose={() => setOverlay(null)} />
+        </FadeInView>
         </View>
       ) : null}
     </View>

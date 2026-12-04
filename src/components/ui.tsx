@@ -2,6 +2,7 @@ import { themedStyles } from '../theme';
 import React from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 
 import { readableTextColor } from '../lib/accent';
+import { usePressScale } from './FadeIn';
 import { normalizeIcon } from '../lib/icons';
 import { Icon } from './Icon';
 import { colors, font, radius, spacing } from '../theme';
@@ -37,6 +39,8 @@ export function Card({
   }
   return <View style={[styles.card, style]}>{children}</View>;
 }
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function Button({
   title,
@@ -71,14 +75,18 @@ export function Button({
       : variant === 'danger' || variant === 'income' || variant === 'expense'
         ? readableTextColor(bg)
         : colors.text;
+  const pressScale = usePressScale();
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
+      onPressIn={pressScale.onPressIn}
+      onPressOut={pressScale.onPressOut}
+      style={({ pressed }: { pressed: boolean }) => [
         styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 },
+        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.9 : 1 },
         style,
+        { transform: [{ scale: pressScale.scale }] },
       ]}
     >
       {loading ? (
@@ -93,7 +101,7 @@ export function Button({
           {title}
         </Text>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -108,13 +116,17 @@ export function Chip({
   onPress?: () => void;
   color?: string;
 }) {
+  const pressScale = usePressScale(0.94);
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={pressScale.onPressIn}
+      onPressOut={pressScale.onPressOut}
+      style={({ pressed }: { pressed: boolean }) => [
         styles.chip,
         active && { backgroundColor: color, borderColor: color },
-        pressed && { opacity: 0.8 },
+        pressed && { opacity: 0.85 },
+        { transform: [{ scale: pressScale.scale }] },
       ]}
     >
       <Text
@@ -128,7 +140,7 @@ export function Chip({
       >
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

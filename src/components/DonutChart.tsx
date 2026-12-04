@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 
 import { colors } from '../theme';
+import { FadeInView } from './FadeIn';
 
 export interface DonutSegment {
   value: number;
@@ -53,7 +54,7 @@ export function DonutChart({
   });
 
   return (
-    <View style={{ width: size, height: size }}>
+    <FadeInView style={{ width: size, height: size }} offset={6} duration={260}>
       <Svg width={size} height={size}>
         <Circle
           cx={cx}
@@ -70,7 +71,7 @@ export function DonutChart({
       <View style={styles.center} pointerEvents="none">
         {children}
       </View>
-    </View>
+    </FadeInView>
   );
 }
 

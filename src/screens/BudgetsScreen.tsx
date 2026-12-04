@@ -159,7 +159,9 @@ export function BudgetsScreen({ onClose }: { onClose: () => void }) {
       >
         <Pressable style={styles.backdrop} onPress={() => setEditing(null)}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.sheetTitle}>{editing?.name}</Text>
+            <Text style={styles.sheetTitle}>
+              {editing ? categoryName(editing) : ''}
+            </Text>
             <Text style={styles.sheetHint}>
               {t('budgets.monthLimit', { code: base.code })}
             </Text>

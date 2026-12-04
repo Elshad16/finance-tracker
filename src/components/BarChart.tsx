@@ -6,6 +6,7 @@ import { monthShortTitle } from '../lib/date';
 import { formatCompact } from '../lib/money';
 import type { MonthPoint } from '../lib/selectors';
 import { colors, radius, spacing } from '../theme';
+import { FadeInView } from './FadeIn';
 
 export function BarChart({
   points,
@@ -22,7 +23,7 @@ export function BarChart({
   );
 
   return (
-    <View>
+    <FadeInView offset={6} duration={260}>
       <View style={[styles.chart, { height }]}>
         {points.map((p) => {
           const incomeH = Math.max(2, (p.income / max) * (height - 26));
@@ -63,7 +64,7 @@ export function BarChart({
         </View>
         <Text style={styles.scale}>макс. {formatCompact(max)}</Text>
       </View>
-    </View>
+    </FadeInView>
   );
 }
 

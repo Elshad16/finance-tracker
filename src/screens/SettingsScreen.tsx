@@ -1,13 +1,12 @@
 import { themedStyles } from '../theme';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
   Pressable,
   ScrollView,
-  StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
@@ -17,8 +16,6 @@ import { TimePickerModal } from '../components/TimePickerModal';
 import { Card, Divider, SectionTitle, Segmented } from '../components/ui';
 import {
   ACCENT_PRESETS,
-  isValidHex,
-  normalizeHex,
   readableTextColor,
 } from '../lib/accent';
 import { exportBackup, pickBackupFile } from '../lib/backup';
@@ -26,12 +23,12 @@ import {
   getNotificationDiagnostics,
   openSystemSettings,
   requestNotificationPermission,
-  sendTestNotification,
   type NotificationDiagnostics,
 } from '../lib/notifications';
 import { baseCurrencyOf } from '../lib/selectors';
 import { useApp } from '../store/AppContext';
 import { useTheme } from '../theme/ThemeContext';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { ThemeMode } from '../theme/palettes';
 import { colors, radius, spacing } from '../theme';
 
@@ -41,6 +38,64 @@ const LANGUAGE_OPTIONS = [
   { value: 'kk' as const, labelKey: 'settings.languageKk' },
   { value: 'en' as const, labelKey: 'settings.languageEn' },
 ];
+
+function AccentSwatch({
+  hex,
+  selected,
+  onPress,
+}: {
+  hex: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const reducedMotion = useReducedMotion();
+  const scale = useRef(new Animated.Value(selected ? 1.12 : 1)).current;
+  const checkOpacity = useRef(new Animated.Value(selected ? 1 : 0)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      scale.setValue(selected ? 1.12 : 1);
+      checkOpacity.setValue(selected ? 1 : 0);
+      return;
+    }
+    Animated.spring(scale, {
+      toValue: selected ? 1.12 : 1,
+      useNativeDriver: true,
+      friction: 7,
+      tension: 120,
+    }).start();
+    Animated.timing(checkOpacity, {
+      toValue: selected ? 1 : 0,
+      duration: 160,
+      useNativeDriver: true,
+    }).start();
+  }, [selected, reducedMotion, scale, checkOpacity]);
+
+  const checkColor = readableTextColor(hex);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={hex}
+      hitSlop={4}
+    >
+      <Animated.View
+        style={[
+          styles.accentDotWrap,
+          selected && { borderColor: hex },
+          { transform: [{ scale }] },
+        ]}
+      >
+        <View style={[styles.accentDot, { backgroundColor: hex }]} />
+        <Animated.View style={[styles.accentCheck, { opacity: checkOpacity }]} pointerEvents="none">
+          <Icon name="check" size={14} color={checkColor} />
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
+  );
+}
 
 function Row({
   icon,
@@ -110,24 +165,12 @@ export function SettingsScreen({
   onOpenWork: () => void;
 }) {
   const { data, updateSettings, importData, resetData } = useApp();
-  const { mode, setMode, accent } = useTheme();
+  const { mode, setMode } = useTheme();
   const { t, p } = useT();
   const [showTime, setShowTime] = useState(false);
   const [showDigestTime, setShowDigestTime] = useState(false);
   const [diag, setDiag] = useState<NotificationDiagnostics | null>(null);
   const [busy, setBusy] = useState(false);
-  const [hexInput, setHexInput] = useState(data.settings.accentColor ?? '');
-  const hexValid = hexInput.trim().length === 0 || isValidHex(hexInput);
-
-  const applyCustomAccent = () => {
-    const normalized = normalizeHex(hexInput);
-    if (!normalized) {
-      Alert.alert(t('settings.invalidColorTitle'), t('settings.invalidColorText'));
-      return;
-    }
-    updateSettings({ accentColor: normalized });
-    setHexInput(normalized);
-  };
   const base = baseCurrencyOf(data.settings);
   const { reminder } = data.settings;
   const digest = data.settings.digest ?? { enabled: false, hour: 21, minute: 0 };
@@ -178,16 +221,6 @@ export function SettingsScreen({
 
   const changeDigestTime = (hour: number, minute: number) => {
     updateSettings({ digest: { ...digest, hour, minute } });
-  };
-
-  const testNotification = async () => {
-    const result = await sendTestNotification();
-    if (!result.ok) {
-      Alert.alert(t('settings.noPermissionTitle'), t('settings.noPermissionText'));
-      await refreshDiagnostics();
-      return;
-    }
-    Alert.alert(t('settings.notifTestSentTitle'), t('settings.notifTestSentText'));
   };
 
   const doExport = async () => {
@@ -395,8 +428,6 @@ export function SettingsScreen({
             label={t('settings.notifScheduled')}
             value={String(diag?.scheduled ?? 0)}
           />
-          <Divider />
-          <Row icon="bell" label={t('settings.notifTest')} onPress={testNotification} />
           {diag?.permission === 'denied' ? (
             <>
               <Divider />
@@ -407,7 +438,6 @@ export function SettingsScreen({
               />
             </>
           ) : null}
-          <Text style={styles.notifHint}>{t('settings.notifHint')}</Text>
         </Card>
 
         <SectionTitle>{t('settings.appearanceTitle')}</SectionTitle>
@@ -459,66 +489,17 @@ export function SettingsScreen({
         <Card style={styles.card}>
           <View style={styles.accentBlock}>
             <View style={styles.accentRow}>
-              {ACCENT_PRESETS.map((hex) => {
-                const selected =
-                  (data.settings.accentColor ?? '').toUpperCase() === hex.toUpperCase();
-                return (
-                  <Pressable
-                    key={hex}
-                    onPress={() => updateSettings({ accentColor: hex })}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('settings.accentAria', { hex })}
-                    style={[
-                      styles.accentDot,
-                      { backgroundColor: hex },
-                      selected && styles.accentDotActive,
-                    ]}
-                  >
-                    {selected ? (
-                      <Icon name="check" size={15} color={readableTextColor(hex)} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.hexRow}>
-              <TextInput
-                value={hexInput}
-                onChangeText={setHexInput}
-                placeholder="#4F46E5"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={7}
-                style={[styles.hexInput, !hexValid && styles.hexInputError]}
-              />
-              <Pressable
-                onPress={applyCustomAccent}
-                style={({ pressed }) => [styles.hexButton, pressed && { opacity: 0.8 }]}
-              >
-                <Text style={styles.hexButtonText}>{t('common.apply')}</Text>
-              </Pressable>
-            </View>
-            {!hexValid ? (
-              <Text style={styles.hexError}>{t('settings.accentInvalid')}</Text>
-            ) : null}
-
-            <View style={styles.accentFooter}>
-              <Text style={styles.accentHint} numberOfLines={1}>
-                {accent
-                  ? t('settings.accentCustom', { hex: accent })
-                  : t('settings.accentDefault')}
-              </Text>
-              <Pressable
-                onPress={() => {
-                  updateSettings({ accentColor: undefined });
-                  setHexInput('');
-                }}
-                hitSlop={8}
-              >
-                <Text style={styles.accentReset}>{t('common.reset')}</Text>
-              </Pressable>
+              {ACCENT_PRESETS.map((hex) => (
+                <AccentSwatch
+                  key={hex}
+                  hex={hex}
+                  selected={
+                    (data.settings.accentColor ?? ACCENT_PRESETS[0]).toUpperCase() ===
+                    hex.toUpperCase()
+                  }
+                  onPress={() => updateSettings({ accentColor: hex })}
+                />
+              ))}
             </View>
           </View>
         </Card>
@@ -542,12 +523,7 @@ export function SettingsScreen({
         </Card>
 
         <View style={styles.about}>
-          <Text style={styles.aboutTitle}>{t('settings.aboutBrand')} · 1.0.0</Text>
-          <Text style={styles.aboutText}>
-            {data.transactions.length} {p('plural.records', data.transactions.length)} ·{' '}
-            {data.categories.length} {p('plural.categories', data.categories.length)} ·{' '}
-            {data.settings.currencies.length}
-          </Text>
+          <Text style={styles.aboutTitle}>{t('settings.aboutBrand')}</Text>
           <Text style={styles.aboutText}>{t('settings.aboutNote')}</Text>
         </View>
 
@@ -586,13 +562,6 @@ const styles = themedStyles((colors) => ({
     maxWidth: 560,
     alignSelf: 'center',
   },
-  notifHint: {
-    color: colors.textMuted,
-    fontSize: 11,
-    lineHeight: 15,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
   card: {
     paddingVertical: 0,
     paddingHorizontal: spacing.lg,
@@ -618,54 +587,31 @@ const styles = themedStyles((colors) => ({
   chevron: { color: colors.textMuted, fontSize: 20, marginLeft: 4 },
   themeRow: { paddingVertical: 12 },
   accentBlock: { paddingVertical: 12 },
-  accentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  accentDot: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  accentDotActive: { borderWidth: 2.5, borderColor: colors.text },
-  hexRow: {
+  accentRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'center',
   },
-  hexInput: {
-    flex: 1,
+  accentDotWrap: {
+    width: 44,
     height: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt,
-    color: colors.text,
-    paddingHorizontal: spacing.md,
-    fontSize: 15,
-  },
-  hexInputError: { borderColor: colors.danger },
-  hexButton: {
-    height: 44,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hexButtonText: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
-  hexError: { color: colors.danger, fontSize: 11, marginTop: 6 },
-  accentFooter: {
-    flexDirection: 'row',
+  accentDot: { width: 32, height: 32, borderRadius: 16 },
+  accentCheck: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    marginTop: spacing.md,
+    justifyContent: 'center',
   },
-  accentHint: { color: colors.textMuted, fontSize: 11, flexShrink: 1 },
-  accentReset: { color: colors.primaryHi, fontSize: 12, fontWeight: '700' },
   about: { marginTop: spacing.xl, paddingHorizontal: 4 },
   aboutTitle: { color: colors.textDim, fontSize: 13, fontWeight: '700' },
   aboutText: {
