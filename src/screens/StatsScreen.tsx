@@ -1,5 +1,5 @@
 import { themedStyles } from '../theme';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -20,7 +20,6 @@ import { useT } from '../i18n';
 import { categoryName } from '../i18n/labels';
 import { addMonthsKey, formatDateLong, lastMonthKeys, todayISO, weekdayMinis } from '../lib/date';
 import { buildMonthGrid } from '../lib/calendarGrid';
-import { buildDonutSegments } from '../lib/chart';
 import { withAlpha } from '../lib/accent';
 import { formatCompact, formatMoney, formatNumber } from '../lib/money';
 import {
@@ -47,7 +46,6 @@ export function StatsScreen({
   const [type, setType] = useState<TxType>('expense');
   const [mode, setMode] = useState<'charts' | 'calendar'>('charts');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const base = baseCurrencyOf(data.settings);
   const { width } = useWindowDimensions();
   const donutSize = Math.min(Math.max(width - 140, 180), 240);
@@ -88,30 +86,6 @@ export function StatsScreen({
       )
       .sort((a, b) => b.createdAt - a.createdAt);
   }, [selectedDay, data.transactions, accountFilter]);
-
-  const chartData = useMemo(
-    () =>
-      slices.map((slice) => ({
-        id: slice.categoryId,
-        value: slice.total,
-        color: categoryOf(data.categories, slice.categoryId)?.color ?? colors.textMuted,
-      })),
-    [slices, data.categories],
-  );
-
-  const chartSegments = useMemo(
-    () => buildDonutSegments(chartData, { gapDeg: 3 }),
-    [chartData],
-  );
-
-  const selectedSegment = useMemo(
-    () => chartSegments.find((segment) => segment.id === selectedCategory) ?? null,
-    [chartSegments, selectedCategory],
-  );
-
-  useEffect(() => {
-    setSelectedCategory(null);
-  }, [type, monthKey]);
 
   const totalForType = type === 'expense' ? totals.expense : totals.income;
   const hasData = totalForType > 0;
@@ -282,41 +256,22 @@ export function StatsScreen({
 
         <View style={styles.heroCard}>
           <DonutChart
-            data={chartData}
             size={donutSize}
-            selectedId={selectedCategory}
-            onSelect={setSelectedCategory}
+            strokeWidth={22}
+            segments={slices.map((slice) => ({
+              value: slice.total,
+              color: categoryOf(data.categories, slice.categoryId)?.color ?? colors.textMuted,
+            }))}
           >
-            {selectedSegment ? (
-              <>
-                <Text style={styles.heroLabel} numberOfLines={1}>
-                  {selectedSegment.isOther
-                    ? t('stats.other')
-                    : categoryName(categoryOf(data.categories, selectedSegment.id))}
-                </Text>
-                <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatMoney(selectedSegment.value, base)}
-                </Text>
-                <Text style={styles.heroSub}>
-                  {formatNumber(selectedSegment.percent, 0)}%
-                </Text>
-              </>
-            ) : hasData ? (
-              <>
-                <Text style={styles.heroLabel}>
-                  {type === 'expense' ? t('stats.monthExpenses') : t('stats.monthIncome')}
-                </Text>
-                <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatMoney(totalForType, base)}
-                </Text>
-                <Text style={styles.heroSub}>
-                  {chartSegments.length}{' '}
-                  {p('plural.categories', chartSegments.length)}
-                </Text>
-              </>
-            ) : (
-              <Text style={styles.heroLabel}>{t('stats.emptyTitle')}</Text>
-            )}
+            <Text style={styles.heroLabel}>
+              {type === 'expense' ? t('stats.monthExpenses') : t('stats.monthIncome')}
+            </Text>
+            <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(totalForType, base)}
+            </Text>
+            <Text style={styles.heroSub}>
+              {slices.length} {p('plural.categories', slices.length)}
+            </Text>
           </DonutChart>
         </View>
 
@@ -374,47 +329,19 @@ export function StatsScreen({
           <>
             <SectionTitle>{t('stats.byCategories')}</SectionTitle>
             <View style={styles.catCard}>
-              {chartSegments.map((segment, i) => {
-                const cat = segment.isOther
-                  ? undefined
-                  : categoryOf(data.categories, segment.id);
-                const tint = segment.isOther
-                  ? colors.textMuted
-                  : (cat?.color ?? colors.textMuted);
-                const selected = segment.id === selectedCategory;
+              {slices.map((slice, i) => {
+                const cat = categoryOf(data.categories, slice.categoryId);
                 return (
-                  <View key={segment.id}>
-                    <Pressable
-                      onPress={() =>
-                        setSelectedCategory(
-                          segment.id === selectedCategory ? null : segment.id,
-                        )
-                      }
-                      style={({ pressed }) => [
-                        styles.catRow,
-                        selected && styles.catRowActive,
-                        pressed && { opacity: 0.8 },
-                      ]}
-                    >
-                      {segment.isOther ? (
-                        <View
-                          style={[
-                            styles.otherAvatar,
-                            { backgroundColor: withAlpha(colors.textMuted, 0.14) },
-                          ]}
-                        >
-                          <Icon name="tag" size={18} color={colors.textMuted} />
-                        </View>
-                      ) : (
-                        <CategoryAvatar category={cat} size={38} />
-                      )}
+                  <View key={slice.categoryId}>
+                    <View style={styles.catRow}>
+                      <CategoryAvatar category={cat} size={38} />
                       <View style={styles.catMiddle}>
                         <View style={styles.catTitleRow}>
                           <Text style={styles.catName} numberOfLines={1}>
-                            {segment.isOther ? t('stats.other') : categoryName(cat)}
+                            {categoryName(cat)}
                           </Text>
                           <Text style={styles.catAmount} numberOfLines={1}>
-                            {formatMoney(segment.value, base)}
+                            {formatMoney(slice.total, base)}
                           </Text>
                         </View>
                         <View style={styles.barTrack}>
@@ -422,20 +349,21 @@ export function StatsScreen({
                             style={[
                               styles.barFill,
                               {
-                                width: `${Math.max(segment.percent, 3)}%`,
-                                backgroundColor: tint,
+                                width: `${Math.max(slice.share * 100, 3)}%`,
+                                backgroundColor: cat?.color ?? colors.textMuted,
                               },
                             ]}
                           />
                         </View>
                         <Text style={styles.catMeta}>
-                          {formatNumber(segment.percent, 0)}%
+                          {t('stats.meta', {
+                            percent: formatNumber(slice.share * 100, 0),
+                            ops: `${slice.count} ${p('plural.operationsShort', slice.count)}`,
+                          })}
                         </Text>
                       </View>
-                    </Pressable>
-                    {i < chartSegments.length - 1 ? (
-                      <View style={styles.divider} />
-                    ) : null}
+                    </View>
+                    {i < slices.length - 1 ? <View style={styles.divider} /> : null}
                   </View>
                 );
               })}
@@ -610,9 +538,7 @@ const styles = themedStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: radius.md,
+    paddingVertical: spacing.md,
   },
   catMiddle: { flex: 1 },
   catTitleRow: {
@@ -624,14 +550,6 @@ const styles = themedStyles((colors) => ({
   },
   catName: { color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 },
   catAmount: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  catRowActive: { backgroundColor: colors.primarySoft },
-  otherAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   barTrack: {
     height: 5,
     borderRadius: 3,

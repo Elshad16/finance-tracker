@@ -192,7 +192,6 @@ function Shell() {
             onOpenDebts={() => setOverlay('debts')}
             onOpenSubscriptions={() => setOverlay('subscriptions')}
             onOpenWork={() => setOverlay('work')}
-            onOpenAccounts={() => setOverlay('accounts')}
             accountFilter={accountFilter}
             onChangeAccountFilter={setAccountFilter}
           />

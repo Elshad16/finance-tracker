@@ -73,19 +73,5 @@ jest.mock('react-native-svg', () => {
     Rect: stub('Rect'),
     Line: stub('Line'),
     Text: stub('SvgText'),
-    Defs: stub('Defs'),
-    ClipPath: stub('ClipPath'),
-    RadialGradient: stub('RadialGradient'),
-    LinearGradient: stub('SvgLinearGradient'),
-    Stop: stub('Stop'),
   };
-});
-
-jest.mock('expo-linear-gradient', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  const LinearGradient = (props) =>
-    React.createElement(View, { style: props.style }, props.children);
-  LinearGradient.displayName = 'LinearGradient';
-  return { __esModule: true, LinearGradient, default: LinearGradient };
 });

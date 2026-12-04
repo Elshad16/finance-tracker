@@ -59,8 +59,6 @@ export const en: Dictionary = {
     grew: 'spending grew vs last month',
     fell: 'spending fell vs last month',
     byCategories: 'By category',
-    other: 'Other',
-    maxShort: 'max',
     dynamics: '6-month trend',
     emptyTitle: 'No data',
     emptyText: 'Add transactions and the breakdown will appear here.',
