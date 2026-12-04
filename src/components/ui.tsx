@@ -82,9 +82,11 @@ export function Button({
       disabled={disabled || loading}
       onPressIn={pressScale.onPressIn}
       onPressOut={pressScale.onPressOut}
-      style={({ pressed }: { pressed: boolean }) => [
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled || loading) }}
+      style={[
         styles.button,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.9 : 1 },
+        { backgroundColor: bg, opacity: disabled ? 0.4 : 1 },
         style,
         { transform: [{ scale: pressScale.scale }] },
       ]}
@@ -122,10 +124,11 @@ export function Chip({
       onPress={onPress}
       onPressIn={pressScale.onPressIn}
       onPressOut={pressScale.onPressOut}
-      style={({ pressed }: { pressed: boolean }) => [
+      accessibilityRole="button"
+      accessibilityState={{ selected: Boolean(active) }}
+      style={[
         styles.chip,
         active && { backgroundColor: color, borderColor: color },
-        pressed && { opacity: 0.85 },
         { transform: [{ scale: pressScale.scale }] },
       ]}
     >
