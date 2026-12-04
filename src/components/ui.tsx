@@ -252,9 +252,12 @@ const styles = themedStyles((colors) => ({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
     padding: spacing.lg,
+    shadowColor: colors.shadow,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 1,
+    shadowRadius: 14,
+    elevation: 3,
   },
   button: {
     height: 52,
@@ -292,10 +295,11 @@ const styles = themedStyles((colors) => ({
     paddingHorizontal: 2,
   },
   sectionTitle: {
-    color: colors.text,
-    fontSize: font.small + 1,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
   },
   sectionAction: {
     color: colors.primaryHi,
