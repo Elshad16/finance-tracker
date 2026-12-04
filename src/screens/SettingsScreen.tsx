@@ -19,6 +19,7 @@ import {
   readableTextColor,
 } from '../lib/accent';
 import { exportBackup, pickBackupFile } from '../lib/backup';
+import { exportPdfReport, pickPdfBackup } from '../lib/pdfExport';
 import {
   getNotificationDiagnostics,
   openSystemSettings,
@@ -270,6 +271,68 @@ export function SettingsScreen({
     }
   };
 
+  const pdfErrorText = (error: 'no-backup' | 'corrupt' | 'checksum' | 'invalid') => {
+    switch (error) {
+      case 'no-backup':
+        return t('settings.pdfErrorNoBackup');
+      case 'checksum':
+        return t('settings.pdfErrorChecksum');
+      case 'invalid':
+        return t('settings.pdfErrorInvalid');
+      default:
+        return t('settings.pdfErrorCorrupt');
+    }
+  };
+
+  const doPdfExport = async () => {
+    try {
+      setBusy(true);
+      await exportPdfReport(data);
+    } catch (err) {
+      Alert.alert(t('settings.pdfExportFailedTitle'), String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doPdfImport = async () => {
+    try {
+      setBusy(true);
+      const result = await pickPdfBackup();
+      if (!result.ok) {
+        if (result.error === 'cancelled') return;
+        Alert.alert(t('settings.pdfImportFailedTitle'), pdfErrorText(result.error));
+        return;
+      }
+      const { preview } = result;
+      Alert.alert(
+        t('settings.pdfPreviewTitle'),
+        t('settings.pdfPreviewText', {
+          txs: String(preview.transactions),
+          accounts: String(preview.accounts),
+          period: preview.period ?? '—',
+        }),
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('settings.pdfImportConfirm'),
+            onPress: () => {
+              importData(result.data);
+              Alert.alert(
+                t('settings.pdfImportDoneTitle'),
+                t('settings.pdfImportDoneText'),
+              );
+            },
+          },
+        ],
+      );
+    } catch (err) {
+      Alert.alert(t('settings.pdfImportFailedTitle'), String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const doReset = () => {
     Alert.alert(
       t('settings.resetTitle'),
@@ -513,6 +576,18 @@ export function SettingsScreen({
           />
           <Divider />
           <Row icon="download" label={t('settings.importAction')} onPress={doImport} />
+          <Divider />
+          <Row
+            icon="list"
+            label={busy ? t('settings.pdfExporting') : t('settings.pdfExport')}
+            onPress={busy ? undefined : doPdfExport}
+          />
+          <Divider />
+          <Row
+            icon="download"
+            label={busy ? t('settings.pdfImporting') : t('settings.pdfImport')}
+            onPress={busy ? undefined : doPdfImport}
+          />
           <Divider />
           <Row
             icon="trash"

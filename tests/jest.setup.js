@@ -30,7 +30,11 @@ jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: 'file:///documents/',
   writeAsStringAsync: jest.fn(async () => undefined),
   readAsStringAsync: jest.fn(async () => '{}'),
-  EncodingType: { UTF8: 'utf8' },
+  EncodingType: { UTF8: 'utf8', Base64: 'base64' },
+}));
+
+jest.mock('expo-print', () => ({
+  printToFileAsync: jest.fn(async () => ({ uri: 'file:///cache/report.pdf' })),
 }));
 
 jest.mock('expo-sharing', () => ({

@@ -62,6 +62,9 @@ describe('Приложение «Финансы»', () => {
 
     await fireEvent.press(view.getByTestId('tab-settings'));
     expect(await view.findByText('Базовая валюта', {}, FIND)).toBeTruthy();
+    // Данные: JSON-бэкап остаётся, рядом появились PDF-экспорт и импорт.
+    expect(view.getByText('Экспорт в PDF-отчёт')).toBeTruthy();
+    expect(view.getByText('Импорт из PDF-отчёта')).toBeTruthy();
   });
 
   it('открывает экраны бюджетов и регулярных операций', async () => {
